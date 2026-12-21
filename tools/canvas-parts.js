@@ -67,8 +67,24 @@ async function callCanvas(text, cfg, signal, image) {
     : /Edg\//.test(G.navigator ? G.navigator.userAgent : "")
       ? "Gemini refused the request" + said + ". In Microsoft Edge, Gemini Canvas does not pass these requests on to your Google account. Open the Gemini link in Chrome."
       // On 20 December 2026 a shared link refused its own maker (403), signed in, in Chrome, while a second account
-      // got answers from the same link at once. A copy of one's own is the way round it.
-      : "Gemini refused the request" + said + ". If this browser is not signed in to Google, as in a private window, sign in, reload the Gemini page, and open Harness Kit from it again. If you are signed in, Gemini is refusing this shared link for your account: press Copy Canvas at the bottom of the Gemini page for a copy of your own, where Gemini answers. On a link you made yourself, open the Canvas from your own chat instead.", "auth", last ? last.status : 0);
+      // got answers from the same link at once. A Canvas of one's own is the way round it, and Gemini's page has no
+      // button that makes one, so this page hands over its own code, with the steps (offerOwnCanvas, below).
+      // The Frame check asks one model name at a time (cfg.only), and a refused name there is not this.
+      : "Gemini refused the request" + said + ". If this browser is not signed in to Google, as in a private window, sign in, reload the Gemini page, and open Harness Kit from it again. If you are signed in, Gemini is refusing this shared link for your account: "
+        + (!cfg.only && offerOwnCanvas(true) ? "press “Copy the code” at the top of this page and follow the steps beside it for a Canvas of your own, where Gemini answers" : "in a Canvas of your own, made from this page’s code, Gemini answers")
+        + ". On a link you made yourself, open the Canvas from your own chat instead.", "auth", last ? last.status : 0);
+}
+// The page can hand over its own code, to paste into a Canvas of the reader's own: tools/canvas-own.mjs adds that at
+// the end of the file, as window.canvasOwn. The tab the Canvas page opened has no copy of it, and asks that page.
+const ownCanvas = () => { try { return G.canvasOwn || (G.HK_POPPED && G.opener && G.opener.canvasOwn) || null; } catch (e) { return null; } };
+// Shows the "A Canvas of your own" card. After a refusal (once: true) it opens by itself, the first time only.
+let ownOffered = false;
+function offerOwnCanvas(once) {
+  const own = ownCanvas();
+  if (!own || !G.document) return false;
+  if (once) { if (ownOffered) return true; ownOffered = true; }
+  try { own.offer(G.document); } catch (e) { return false; }
+  return true;
 }
 // Gemini paints with no key: the picture model chosen in Settings first, then the others, and the first that paints
 // is kept. A model that does not take the picture's shape (5:4) is asked once more without it.
@@ -136,6 +152,7 @@ function pageSource() {
   const d = document.documentElement.cloneNode(true);
   ["#harness", "#runcol", "#bookcol", "#levels", "#intro", "#dlg"].forEach(sel => { const e = d.querySelector(sel); if (e) e.innerHTML = ""; });
   const tip = d.querySelector("#tip"); if (tip) tip.remove();
+  const card = d.querySelector("#canvasOwn"); if (card) card.remove();   // the "A Canvas of your own" card, if it is open
   const dl = d.querySelector("#dlg"); if (dl) dl.removeAttribute("open");
   return "<!doctype html>\n" + d.outerHTML;
 }
@@ -259,5 +276,6 @@ document.addEventListener("input", e => { if (/^(model|pmodel|lmodel|gvmodel)$/.
   s += '<div class="controls"><button data-act="frame-check" data-tip="frame-check">Run the frame check</button></div>';
 //#piece settingsRows
   s += row("canvas", "Gemini, no key", "on your own Google account. Works only inside Gemini Canvas, in Chrome, signed in to Google.");
+  if (HK.ownCanvas()) s += '<div class="conn">If Gemini refuses you here, <button data-act="own-canvas">make a Canvas of your own</button>, where it answers.</div>';
   if (framed && !POPPED) s += '<div class="conn"><b>' + B.model + '</b> built into ' + B.browser + ' cannot run inside Canvas\'s frame, but it can in a tab of its own. <button data-act="own-tab">Open Harness Kit in its own tab</button> <span id="owntab" class="status"></span></div>';
   else

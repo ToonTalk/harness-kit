@@ -5,13 +5,16 @@
 // - Gemini Nano is not allowed in Canvas's frame, so Settings offers to open the kit in a tab of its own, where it is;
 // - the Listener's word list is packed inside (gzip + base64), with the CMU notice;
 // - the student and teacher guides are inside too, and open in a tab of their own;
-// - a 🧪 Frame check, in Settings, reports what the frame allows, as text to copy: it is for fixing permission problems.
+// - a 🧪 Frame check, in Settings, reports what the frame allows, as text to copy: it is for fixing permission problems;
+// - the page can hand over its own code ("Copy the code"), with the steps to a Canvas of the reader's own: for the
+//   reader whose Google account Gemini refuses on a shared link. It opens by itself on such a refusal, and from Settings.
 // Every change replaces a piece of text that must occur exactly once, so a change to index.html that this script does
 // not understand stops the build instead of producing a broken copy. The pieces are in tools/canvas-parts.js.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import vm from "node:vm";
+import { withOwnCode } from "./canvas-own.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const read = f => fs.readFileSync(path.join(root, f), "utf8").replace(/\r\n/g, "\n");
 const pieces = {};
@@ -77,7 +80,7 @@ before("keyless saved defaults", "  return a;\n}\nfunction loadKeys() {",
 swap("painter label", "{ src: await paint(told, cfg, o && o.signal), told, kit: PICTURE_STYLE, model: s.model }", "{ src: await paint(told, cfg, o && o.signal), told, kit: PICTURE_STYLE, model: s.provider === \"gemini\" && !cfg.key && CANVAS.painter ? CANVAS.painter + \" (no key)\" : s.model }");
 // Gemini's voice too, with no key.
 before("no-key voice", '  if (!cfg.key) throw fail("No Google API key is set for the reading voice.', "  if (!cfg.key || keylessHere(\"voice\", cfg.model)) return speakCanvas(lines, kind, cfg, signal);\n");
-swap("exports", "guidePage, guidePart, parseGuideReply, guideMarkdown, tourStops, tourSpeech });", "guidePage, guidePart, parseGuideReply, guideMarkdown, tourStops, tourSpeech, CANVAS_MODELS, CANVAS_PAINT_MODELS, CANVAS_VOICE_MODELS, CANVAS_KEYLESS, keylessHere, CANVAS, callCanvas, paintCanvas, speakCanvas });");
+swap("exports", "guidePage, guidePart, parseGuideReply, guideMarkdown, tourStops, tourSpeech });", "guidePage, guidePart, parseGuideReply, guideMarkdown, tourStops, tourSpeech, CANVAS_MODELS, CANVAS_PAINT_MODELS, CANVAS_VOICE_MODELS, CANVAS_KEYLESS, keylessHere, CANVAS, callCanvas, paintCanvas, speakCanvas, ownCanvas, offerOwnCanvas });");
 
 // The screen.
 after("ui pieces", 'const HERE = !!(window.claude && typeof window.claude.use === "function");\n', guides + pieces.ui);
@@ -105,7 +108,7 @@ before("no-key painting note", "    s += '<p class=\"hint\">The looking model is
 // Settings marks the Google key field as not needed when every Gemini model in use works here with no key.
 swap("keyless marks", "  show(s);\n  HK.nanoStatus().then(v => {", "  show(s);\n  markKeyless();\n  HK.nanoStatus().then(v => {");
 swap("drawer words", '"each picture in SVG, from the words alone. With your Claude, Gemini or OpenAI key, or free with " + esc(HK.GEMMA.name) + " on this computer."', '"each picture in SVG, from the words alone. Gemini with no key, or with your Claude, Gemini or OpenAI key."');
-before("actions", '  else if (act === "guide") showGuide();', '  else if (act === "own-tab") openOwnTab();\n  else if (act === "frame-check") frameCheck();\n' +
+before("actions", '  else if (act === "guide") showGuide();', '  else if (act === "own-tab") openOwnTab();\n  else if (act === "own-canvas") { if (dlg.open) dlg.close(); HK.offerOwnCanvas(); }\n  else if (act === "frame-check") frameCheck();\n' +
   '  else if (act === "frame-copy") { const t = $("#framereport"); t.focus(); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; } $("#framecopied").textContent = ok ? "Copied." : "Could not copy here. The text is selected: press Ctrl+C."; }\n');
 swap("edition", 'edition: HERE ? "claude.ai" : "full"', 'edition: POPPED ? "Gemini Canvas test copy, in its own tab" : "Gemini Canvas test copy"');
 before("boot", "renderAll();\n})();\n</script>\n</body>",
@@ -114,6 +117,8 @@ before("boot", "renderAll();\n})();\n</script>\n</body>",
 
 // Every script must still parse.
 for (const m of html.matchAll(/<script(?: id="[^"]*")?>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);
+// Last of all, the page is given its own code to hand over: "Copy the code", for a Canvas of the reader's own.
+html = withOwnCode(html, "Harness Kit");
 const out = path.join(root, "canvas"); fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, "harness-kit-canvas.html"), html);
 console.log("canvas/harness-kit-canvas.html written: " + (html.length / 1024).toFixed(0) + " KB (word list " + (packed.length / 1024).toFixed(0) + " KB of it)");

@@ -1509,8 +1509,24 @@ async function callCanvas(text, cfg, signal, image) {
     : /Edg\//.test(G.navigator ? G.navigator.userAgent : "")
       ? "Gemini refused the request" + said + ". In Microsoft Edge, Gemini Canvas does not pass these requests on to your Google account. Open the Gemini link in Chrome."
       // On 20 December 2026 a shared link refused its own maker (403), signed in, in Chrome, while a second account
-      // got answers from the same link at once. A copy of one's own is the way round it.
-      : "Gemini refused the request" + said + ". If this browser is not signed in to Google, as in a private window, sign in, reload the Gemini page, and open Harness Kit from it again. If you are signed in, Gemini is refusing this shared link for your account: press Copy Canvas at the bottom of the Gemini page for a copy of your own, where Gemini answers. On a link you made yourself, open the Canvas from your own chat instead.", "auth", last ? last.status : 0);
+      // got answers from the same link at once. A Canvas of one's own is the way round it, and Gemini's page has no
+      // button that makes one, so this page hands over its own code, with the steps (offerOwnCanvas, below).
+      // The Frame check asks one model name at a time (cfg.only), and a refused name there is not this.
+      : "Gemini refused the request" + said + ". If this browser is not signed in to Google, as in a private window, sign in, reload the Gemini page, and open Harness Kit from it again. If you are signed in, Gemini is refusing this shared link for your account: "
+        + (!cfg.only && offerOwnCanvas(true) ? "press “Copy the code” at the top of this page and follow the steps beside it for a Canvas of your own, where Gemini answers" : "in a Canvas of your own, made from this page’s code, Gemini answers")
+        + ". On a link you made yourself, open the Canvas from your own chat instead.", "auth", last ? last.status : 0);
+}
+// The page can hand over its own code, to paste into a Canvas of the reader's own: tools/canvas-own.mjs adds that at
+// the end of the file, as window.canvasOwn. The tab the Canvas page opened has no copy of it, and asks that page.
+const ownCanvas = () => { try { return G.canvasOwn || (G.HK_POPPED && G.opener && G.opener.canvasOwn) || null; } catch (e) { return null; } };
+// Shows the "A Canvas of your own" card. After a refusal (once: true) it opens by itself, the first time only.
+let ownOffered = false;
+function offerOwnCanvas(once) {
+  const own = ownCanvas();
+  if (!own || !G.document) return false;
+  if (once) { if (ownOffered) return true; ownOffered = true; }
+  try { own.offer(G.document); } catch (e) { return false; }
+  return true;
 }
 // Gemini paints with no key: the picture model chosen in Settings first, then the others, and the first that paints
 // is kept. A model that does not take the picture's shape (5:4) is asked once more without it.
@@ -2498,7 +2514,7 @@ Object.assign(HK, { COLORS, COLOR_NAMES, ANIMALS, WEARS, PROPS, LEVELS, puppetPl
   rollDice, diceText, setSample, PICTURE_MODELS, PICTURE_STYLE, LOOK_QUESTION, DRAW_ASK, DRAW_MODELS, LOOK_MODELS, svgFrom, pictureOrder, hasPic, sceneOf, lookAtAll, needsLook, pictureSetup, makePainter, makeLooker, scriptedPictures, findImage, interactionText, bookFile, recordData,
   WORLDS, toolsOf, hearWord, hearLine, heardScheme, rhymeWith, fitsBeat, beatText, countText, listenLine, listenReport, hasWordList, stressWord,
   VOICE_MODELS, GEMINI_VOICES, READ_STYLES, readingText, speakGemini, findAudio, builtIn,
-  lessonNotes, LESSON_HEAD, GUIDE_PARTS, GUIDE_WHO, guideFacts, guideScreen, guidePage, guidePart, parseGuideReply, guideMarkdown, tourStops, tourSpeech, CANVAS_MODELS, CANVAS_PAINT_MODELS, CANVAS_VOICE_MODELS, CANVAS_KEYLESS, keylessHere, CANVAS, callCanvas, paintCanvas, speakCanvas });
+  lessonNotes, LESSON_HEAD, GUIDE_PARTS, GUIDE_WHO, guideFacts, guideScreen, guidePage, guidePart, parseGuideReply, guideMarkdown, tourStops, tourSpeech, CANVAS_MODELS, CANVAS_PAINT_MODELS, CANVAS_VOICE_MODELS, CANVAS_KEYLESS, keylessHere, CANVAS, callCanvas, paintCanvas, speakCanvas, ownCanvas, offerOwnCanvas });
 G.HK = HK;
 })(typeof globalThis !== "undefined" ? globalThis : window);
 </script>
@@ -2526,6 +2542,7 @@ function pageSource() {
   const d = document.documentElement.cloneNode(true);
   ["#harness", "#runcol", "#bookcol", "#levels", "#intro", "#dlg"].forEach(sel => { const e = d.querySelector(sel); if (e) e.innerHTML = ""; });
   const tip = d.querySelector("#tip"); if (tip) tip.remove();
+  const card = d.querySelector("#canvasOwn"); if (card) card.remove();   // the "A Canvas of your own" card, if it is open
   const dl = d.querySelector("#dlg"); if (dl) dl.removeAttribute("open");
   return "<!doctype html>\n" + d.outerHTML;
 }
@@ -3813,6 +3830,7 @@ function showSettings(note) {
   s += "<p>Which AI model should run the harness?</p>";
   const B = HK.builtIn();
   s += row("canvas", "Gemini, no key", "on your own Google account. Works only inside Gemini Canvas, in Chrome, signed in to Google.");
+  if (HK.ownCanvas()) s += '<div class="conn">If Gemini refuses you here, <button data-act="own-canvas">make a Canvas of your own</button>, where it answers.</div>';
   if (framed && !POPPED) s += '<div class="conn"><b>' + B.model + '</b> built into ' + B.browser + ' cannot run inside Canvas\'s frame, but it can in a tab of its own. <button data-act="own-tab">Open Harness Kit in its own tab</button> <span id="owntab" class="status"></span></div>';
   else
   s += row("nano", B.model, "built into " + B.browser + ". Free, and nothing leaves this computer. <span id=\"nano\">" + esc(nanoState) + "</span>") + '<p class="hint" id="nanosetup" style="display:none;margin-left:24px">' + esc(B.setup) + "</p>";
@@ -3955,6 +3973,7 @@ document.addEventListener("click", e => {
   else if (act === "ai-guide") openGuide(!guide.open);
   else if (act.startsWith("g-")) guideAct(act, b);
   else if (act === "own-tab") openOwnTab();
+  else if (act === "own-canvas") { if (dlg.open) dlg.close(); HK.offerOwnCanvas(); }
   else if (act === "frame-check") frameCheck();
   else if (act === "frame-copy") { const t = $("#framereport"); t.focus(); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; } $("#framecopied").textContent = ok ? "Copied." : "Could not copy here. The text is selected: press Ctrl+C."; }
   else if (act === "guide") showGuide();
@@ -4022,6 +4041,81 @@ if (POPPED) HK.nanoStatus().then(v => { if (v === "available" && app.settings.co
 if (window.HK_WORDS_READY) window.HK_WORDS_READY.then(() => renderAll());
 renderAll();
 })();
+</script>
+<script type="text/plain" id="canvasOwnCode">WyI8IURPQ1RZUEUgaHRtbD5cbjxodG1sIGxhbmc9XCJlblwiPlxuPGhlYWQ+XG48bWV0YSBjaGFyc2V0PVwidXRmLThcIj5cbjxtZXRhIG5hbWU9XCJ2aWV3cG9ydFwiIGNvbnRlbnQ9XCJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MVwiPlxuPCEtLSBUZXN0IGNvcHkgb2YgSGFybmVzcyBLaXQgZm9yIEdlbWluaSBDYW52YXMsIGJ1aWx0IGZyb20gaW5kZXguaHRtbCBieSB0b29scy9idWlsZC1jYW52YXMubWpzLiBEbyBub3QgZWRpdCB0aGlzIGZpbGUuIC0tPlxuPHRpdGxlPkhhcm5lc3MgS2l0IChHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3RpdGxlPlxuPGxpbmsgcmVsPVwiaWNvblwiIGhyZWY9XCJkYXRhOmltYWdlL3N2Zyt4bWwsJTNDc3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDY0IDY0JyUzRSUzQ3JlY3QgeD0nMTQnIHk9JzgnIHdpZHRoPSczNicgaGVpZ2h0PSc0Nicgcng9JzUnIGZpbGw9JyUyM2ZmZjNjNCcgc3Ryb2tlPSclMjMyMjI2MmInIHN0cm9rZS13aWR0aD0nMycvJTNFJTNDcGF0aCBkPSdNMjIgMjBoMjBNMjIgMjhoMjBNMjIgMzZoMTInIHN0cm9rZT0nJTIzMjIyNjJiJyBzdHJva2Utd2lkdGg9JzMnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvJTNFJTNDcGF0aCBkPSdNNTAgNDBhMTQgMTQgMCAxIDEtNi0xMScgZmlsbD0nbm9uZScgc3Ryb2tlPSclMjMyZjZmZDAnIHN0cm9rZS13aWR0aD0nNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8lM0UlM0NwYXRoIGQ9J000NiAyMGwtMSAxMC05LTN6JyBmaWxsPSclMjMyZjZmZDAnLyUzRSUzQy9zdmclM0VcIj5cbjxzdHlsZT4iLFsic3R5bGUiLDEyNjM4LDE4MDI3OTA2NV0sIjwvc3R5bGU+XG48L2hlYWQ+XG48Ym9keT5cbjxoZWFkZXI+XG4gIDxkaXYgY2xhc3M9XCJicmFuZFwiPlxuICAgIDxoMT5IYXJuZXNzIEtpdDwvaDE+XG4gICAgPHA+QnVpbGQgd2hhdCBnb2VzIGFyb3VuZCBhbiBBSTogd2hhdCBpdCByZWFkcywgd2hhdCBpdCBjYW4gZG8sIGFuZCB3aGVuIGl0IHN0b3BzLiA8c21hbGw+KEdlbWluaSBDYW52YXMgdGVzdCBjb3B5KTwvc21hbGw+PC9wPlxuICA8L2Rpdj5cbiAgPGJ1dHRvbiBkYXRhLWFjdD1cImFpLWd1aWRlXCIgZGF0YS10aXA9XCJhaS1ndWlkZVwiIGFyaWEtZXhwYW5kZWQ9XCJmYWxzZVwiPvCfp60gVG91ciBhbmQgcXVlc3Rpb25zPC9idXR0b24+XG4gIDxidXR0b24gZGF0YS1hY3Q9XCJndWlkZVwiIGRhdGEtdGlwPVwiZ3VpZGVcIj7wn5OWIEd1aWRlPC9idXR0b24+XG4gIDxidXR0b24gZGF0YS1hY3Q9XCJzZXR0aW5nc1wiIGRhdGEtdGlwPVwic2V0dGluZ3NcIj7impnvuI8gU2V0dGluZ3M8L2J1dHRvbj5cbjwvaGVhZGVyPlxuPG5hdiBpZD1cImxldmVsc1wiIGFyaWEtbGFiZWw9XCJMZXZlbHNcIj48L25hdj5cbjxwIGlkPVwiaW50cm9cIj48L3A+XG48bWFpbj5cbiAgPGRpdiBpZD1cImhhcm5lc3NcIj48L2Rpdj5cbiAgPGRpdiBpZD1cInJ1bmNvbFwiPjwvZGl2PlxuICA8ZGl2IGlkPVwiYm9va2NvbFwiPjwvZGl2PlxuPC9tYWluPlxuPGRpYWxvZyBpZD1cImRsZ1wiPjwvZGlhbG9nPlxuXG48c2NyaXB0PiIsWyJzY3JpcHQiLDM5NzQ4MiwyNzg4MjE2ODkzXSwiPC9zY3JpcHQ+XG48c2NyaXB0IGlkPVwiaGstbW9kZWxcIj4iLFsic2NyaXB0IiwyMDAwMzEsMjA4OTc2NDc2NF0sIjwvc2NyaXB0PlxuXG48c2NyaXB0IGlkPVwiaGstdWlcIj4iLFsic2NyaXB0IiwxNjczNzAsMTAwMzg5NzUwNV0sIjwvc2NyaXB0PlxuPHNjcmlwdCB0eXBlPVwidGV4dC9wbGFpblwiIGlkPVwiY2FudmFzT3duQ29kZVwiPiIsMCwiPC9zY3JpcHQ+XG48c2NyaXB0PiIsWyJzY3JpcHQiLDU3NzEsMjA1MzY2NjA0Ml0sIjwvc2NyaXB0PlxuPC9ib2R5PlxuPC9odG1sPlxuIl0=</script>
+<script>
+// A Canvas of your own: the page can hand over this whole file, for pasting into a Gemini Canvas's Code view.
+// The element above is a packed outline of the file; the long scripts and styles are read back from the page.
+(function ownCode(NAME) {
+  var keeper = document.getElementById("canvasOwnCode"), code = "", why = "";
+  try {
+    var hash = function (s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+    var bytes = Uint8Array.from(atob(keeper.textContent), function (c) { return c.charCodeAt(0); });
+    var outline = JSON.parse(new TextDecoder().decode(bytes));
+    var found = Array.prototype.slice.call(document.querySelectorAll("script,style")), out = [];
+    outline.forEach(function (part) {
+      if (typeof part === "string") return out.push(part);
+      if (part === 0) return out.push(keeper.textContent);
+      for (var i = 0; i < found.length; i++) {
+        var el = found[i], text = el && el.textContent;
+        if (el && el.localName === part[0] && text.length === part[1] && hash(text) === part[2]) { found[i] = null; return out.push(text); }
+      }
+      throw new Error("a " + part[0] + " of " + part[1] + " characters is not in the page as it arrived");
+    });
+    code = out.join("");
+  } catch (e) { why = String(e && e.message || e); console.warn("This page could not gather its own code: " + why); }
+
+  var size = code.length >= 1e6 ? (code.length / 1e6).toFixed(1) + " MB" : Math.round(code.length / 1000) + " KB";
+  // Shows the card in the page, or in the tab the page opened (doc). A modal dialog makes everything outside it
+  // dead to clicks, so the card goes inside one that is open.
+  function offer(doc) {
+    doc = doc || document;
+    var old = doc.getElementById("canvasOwn"); if (old) old.remove();
+    var make = function (tag, style, text) { var e = doc.createElement(tag); if (style) e.style.cssText = style; if (text) e.textContent = text; return e; };
+    var host = null; try { host = doc.querySelector("dialog:modal"); } catch (e) {}
+    var card = make("div", "position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483000;box-sizing:border-box;width:min(560px,94vw);max-height:90vh;overflow:auto;" +
+      "padding:14px 16px;border-radius:12px;border:1px solid #c9ced6;background:#fff;color:#1f2328;box-shadow:0 10px 32px rgba(0,0,0,.35);font:15px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;text-align:left");
+    card.id = "canvasOwn"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "A Canvas of your own");
+    var close = make("button", "float:right;margin:-4px -6px 0 8px;border:0;background:none;color:#57606a;font:20px/1 system-ui,sans-serif;cursor:pointer;padding:4px 8px", "\u00d7");
+    close.id = "canvasOwnClose"; close.type = "button"; close.title = "Close"; close.setAttribute("aria-label", "Close"); close.onclick = function () { card.remove(); };
+    var list = make("ol", "margin:0;padding-left:22px"), one = make("li", "margin:0 0 6px"), said = make("span", "margin-left:10px;color:#1a7f37");
+    var copy = make("button", "border:0;border-radius:8px;padding:7px 14px;background:#1a73e8;color:#fff;font:600 15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif;cursor:pointer", "Copy the code");
+    copy.id = "canvasOwnCopy"; copy.type = "button"; said.id = "canvasOwnSaid";
+    copy.onclick = function () {
+      var ok = false;
+      if (code) {
+        // Chrome allows a copy only within five seconds of the press. Selecting this much text in a hidden box can
+        // take longer (1.7 MB took six seconds), so the text is handed over in the copy event itself, which takes
+        // milliseconds. The hidden box is kept for a browser where that does nothing.
+        var put = function (ev) { ev.clipboardData.setData("text/plain", code); ev.preventDefault(); ok = true; };
+        doc.addEventListener("copy", put);
+        try { ok = doc.execCommand("copy") && ok; } catch (e) { ok = false; }
+        doc.removeEventListener("copy", put);
+        if (!ok) {
+          var box = make("textarea", "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;white-space:pre;overflow:hidden"); box.readOnly = true; box.value = code;
+          card.appendChild(box); box.focus(); box.select();
+          try { ok = doc.execCommand("copy"); } catch (e) {}
+          box.remove(); copy.focus();
+        }
+      }
+      said.style.color = ok ? "#1a7f37" : "#b3261e";
+      said.textContent = ok ? "Copied: " + size + " of code. Now steps 2 to 4." : code ? "The copy did not get through here. Try Chrome on a computer." : "This page could not gather its code.";
+    };
+    one.appendChild(copy); one.appendChild(said); list.appendChild(one);
+    [["Start a new Gemini chat, choose ", "Canvas", ", and ask for \u201ca hello page\u201d."],
+     ["In the Canvas it makes, press ", "Code", ", select all of it, and paste."],
+     ["Press ", "Preview", ": " + NAME + ", with Gemini answering."]].forEach(function (t) {
+      var li = make("li", "margin:0 0 4px"); li.appendChild(doc.createTextNode(t[0])); li.appendChild(make("b", "", t[1])); li.appendChild(doc.createTextNode(t[2])); list.appendChild(li);
+    });
+    card.appendChild(close);
+    card.appendChild(make("b", "display:block;margin:0 0 4px;font-size:16px", "A Canvas of your own"));
+    card.appendChild(make("p", "margin:0 0 8px", "For some Google accounts, Gemini does not answer on a shared page like this one. It does answer in a Canvas you made yourself, signed in to Google, in Chrome. To make yours:"));
+    card.appendChild(list);
+    (host || doc.body).appendChild(card);
+    return card;
+  }
+  window.canvasOwn = { name: NAME, code: code, why: why, offer: offer };
+})("Harness Kit");
 </script>
 </body>
 </html>

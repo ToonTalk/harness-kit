@@ -3,7 +3,7 @@
 // Canvas may) to check that the copy tries the next. Run the preview server on 8477 first.  node tools/test-canvas.mjs
 import { launch, sleep } from "./cdp.mjs";
 import { tmpdir } from "node:os";
-import { rmSync } from "node:fs";
+import { rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const FAKE = String.raw`
@@ -17,6 +17,7 @@ window.fetch = async (url, init) => {
   window.__asked.push({ model, image, paint, key: /key=$/.test(url), start: text.slice(0, 40) });
   const answer = t => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] }), { status: 200 });
   const refuse = () => new Response(JSON.stringify({ error: { message: "Permission denied" } }), { status: 403 });
+  if (window.__refuseAll) return refuse();
   if (paint) {
     if (model !== "gemini-2.5-flash-image-preview") return refuse();
     const c = new OffscreenCanvas(40, 32), g = c.getContext("2d"); for (let i = 0; i < 300; i++) { g.fillStyle = "hsl(" + (i * 37 % 360) + ",80%,50%)"; g.fillRect(i * 7 % 40, i * 3 % 32, 3, 2); }
@@ -103,6 +104,27 @@ try {
   const settingsText = await page.eval("document.querySelector('#dlg').innerText");
   ok(/Gemini, no key/.test(settingsText) && /Gemini Nano/.test(settingsText), "Settings offers Gemini with no key, and Nano", settingsText.slice(0, 300));
   ok(!/Open Harness Kit in its own tab/.test(settingsText), "no own-tab offer when not in a frame");
+
+  // A Canvas of your own: the page hands over its own code (tools/canvas-own.mjs), for the reader Gemini refuses on a
+  // shared link. Settings is a modal dialog drawn afresh on every change, so it closes and the card opens on the page.
+  const builtFile = readFileSync(new URL("../canvas/harness-kit-canvas.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  ok(await page.eval("canvasOwn.code") === builtFile, "the page's own code is the built file, character for character", await page.eval("canvasOwn.why || canvasOwn.code.length"));
+  ok(/If Gemini refuses you here, make a Canvas of your own, where it answers\./.test(settingsText) && !(await page.eval("!!document.querySelector('#canvasOwn')")), "Settings offers a Canvas of your own, and nothing opens until asked", settingsText.slice(0, 400));
+  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });   // a headless page has no focus of its own, and a copy needs it
+  await page.eval("document.querySelector('#dlg [data-act=own-canvas]').click()");
+  await sleep(200);
+  const ownCard = await page.eval("(() => { const c = document.querySelector('#canvasOwn'), k = document.querySelector('#canvasOwnCopy'); if (!c || !k) return null; const r = k.getBoundingClientRect(); return { text: c.innerText.replace(/\\s+/g, ' '), settingsOpen: document.querySelector('#dlg').open, x: r.left + r.width / 2, y: r.top + r.height / 2, onTop: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === k }; })()");
+  ok(ownCard && !ownCard.settingsOpen && ownCard.onTop && /A Canvas of your own/.test(ownCard.text) && /choose Canvas, and ask for “a hello page”/.test(ownCard.text) && /press Code, select all of it, and paste/.test(ownCard.text) && /Press Preview: Harness Kit, with Gemini answering/.test(ownCard.text), "the card opens on the page, with its four steps", ownCard);
+  if (ownCard) {
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: ownCard.x, y: ownCard.y, button: "left", clickCount: 1 });
+    await sleep(400);
+    const copied = await page.eval("document.querySelector('#canvasOwnSaid').textContent");
+    ok(/^Copied: \d+ KB of code\. Now steps 2 to 4\.$/.test(copied), "a real press on “Copy the code” copies it", copied);
+    await page.eval("document.querySelector('#canvasOwnClose').click()");
+    ok(!(await page.eval("!!document.querySelector('#canvasOwn')")), "its cross closes it");
+  }
+  await page.eval("document.querySelector('[data-act=settings]').click()");
+  await sleep(300);
   ok(!/Gemma/.test(settingsText) && !(await page.eval("!!document.querySelector('#dlg input[name=conn][value=gemma]')")), "no Gemma as the AI", settingsText.slice(0, 300));
   await page.eval("document.querySelector('#dlg input[name=maker][value=svg]').click()");
   await sleep(300);
@@ -220,6 +242,7 @@ try {
   await page.eval(F + ".document.querySelector('[data-act=settings]').click()");
   await sleep(300);
   ok(await page.eval("/Open Harness Kit in its own tab/.test(" + F + ".document.querySelector('#dlg').innerText)"), "in a frame, Settings offers a tab of its own");
+  await page.eval(F + ".HK.offerOwnCanvas()");                                // a card left open in the frame
   await page.eval(F + ".document.querySelector('[data-act=own-tab]').click()");
   await sleep(2500);
   const P = F + ".__popped";
@@ -229,6 +252,27 @@ try {
   const before = await page.eval(F + ".__asked.length");
   const viaOpener = await page.eval(P + ".HK.callCanvas('Reply with the one word: pong').then(r => r.text)");
   ok(viaOpener === "pong" && await page.eval(F + ".__asked.length") > before, "the tab's Gemini calls go through the frame that opened it", viaOpener);
+  // Gemini refuses everything, as it does for some accounts on a shared link: the page says what to press, and the
+  // card opens by itself, once, in the frame and in the tab the frame opened (which asks the frame for the code).
+  // The Frame check asks one model name at a time, and a name Canvas does not take is not a refusal of the reader.
+  await page.eval("(x => x && x.click())(" + F + ".document.querySelector('#canvasOwnClose'))");
+  const probe = JSON.parse(await page.eval(`(async () => { const w = ${F}; const m = await w.HK.callCanvas("Reply with the one word: pong", { model: "gemini-4-hydrogen", only: true }).then(() => "answered?!", e => e.message); return JSON.stringify({ m, card: !!w.document.querySelector("#canvasOwn") }); })()`));
+  ok(/in a Canvas of your own, made from this page’s code, Gemini answers/.test(probe.m) && !probe.card, "a Frame check probe of one refused model name opens no card", probe);
+  await page.eval(F + ".__refuseAll = true");
+  const refusal = async W => JSON.parse(await page.eval(`(async () => { const w = ${W}; const m = await w.HK.callCanvas("Reply with the one word: pong").then(() => "answered?!", e => e.message); return JSON.stringify({ m, card: !!w.document.querySelector("#canvasOwn"), copy: !!w.document.querySelector("#canvasOwnCopy") }); })()`));
+  for (const [W, where] of [[F, "in the frame"], [P, "in the tab of its own"]]) {
+    await page.eval("(x => x && x.click())(" + W + ".document.querySelector('#canvasOwnClose'))");   // one opened by hand, if any
+    const first = await refusal(W);
+    ok(/\(403: Permission denied\)/.test(first.m) && /not signed in to Google/.test(first.m) && /press “Copy the code” at the top of this page and follow the steps beside it for a Canvas of your own, where Gemini answers/.test(first.m) && /open the Canvas from your own chat/.test(first.m) && !/Copy Canvas/.test(first.m), where + ", a refusal quotes Gemini and names the button", first.m);
+    ok(first.card && first.copy, where + ", the card opens by itself", first);
+    await page.eval(W + ".document.querySelector('#canvasOwnClose').click()");
+    const second = await refusal(W);
+    ok(/Copy the code/.test(second.m) && !second.card, where + ", a second refusal does not open it again", second);
+  }
+  // The tab is written from the frame's page, so it carries the outline too and gathers the same code for itself.
+  ok(await page.eval(F + ".canvasOwn.code") === builtFile && await page.eval(P + ".canvasOwn.code") === builtFile, "the frame's own code is the built file, and so is the tab's", await page.eval(P + ".canvasOwn.why"));
+  ok(await page.eval(P + ".document.querySelectorAll('#canvasOwn').length") === 0, "a card left open in the frame is not carried into the tab");
+  await page.eval(F + ".__refuseAll = false");
   await page.eval(P + ".close()");
   console.log("errors:", JSON.stringify(page.errors));
   ok(!page.errors.length, "no page errors", page.errors);
