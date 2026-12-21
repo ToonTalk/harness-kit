@@ -6,6 +6,11 @@ result is good. They use it to make picture books and poems.
 
 **Try it:** https://toontalk.github.io/harness-kit/
 
+**With no key, in Gemini Canvas:** https://share.gemini.google/6AiBGwZCAsE1 is a copy in which
+Gemini runs the harness and paints the pictures, through your own Google account. The link is
+a snapshot made on 21 December 2026, so it can be older than the app. If Gemini refuses your
+account there, the copy shows how to make a Canvas of your own.
+
 - [Guide for students](https://toontalk.github.io/harness-kit/student-guide.html): eleven experiments, starting from a harness that fails in one clear way.
 - [Guide for teachers](https://toontalk.github.io/harness-kit/teacher-guide.html): what students can learn, what to set up before the lesson, a first lesson, and how the kit sits beside Agent Kit.
 - [The spec](SPEC.md): the design, and what happened when it was tried on real models.

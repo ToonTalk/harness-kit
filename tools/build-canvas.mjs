@@ -38,7 +38,12 @@ const packed = zlib.gzipSync(Buffer.from(JSON.stringify(box.HK_WORDS)), { level:
 
 // The guides, without their links to pages that are not inside this file.
 const noGemma = t => { const m = t.match(/<tr><td><b>Gemma 4 E2B<\/b>[\s\S]*?<\/tr>\n?/g) || []; if (m.length > 1) throw new Error("the teacher guide has " + m.length + " Gemma rows"); return t.replace(/<tr><td><b>Gemma 4 E2B<\/b>[\s\S]*?<\/tr>\n?/, ""); };
-const guide = f => noGemma(read(f).replace(/<nav>[\s\S]*?<\/nav>\n?/, "").replace(/<footer>/, '<footer>From the Gemini Canvas test copy of Harness Kit. '));
+// A Canvas copy never holds a shared Canvas link, its own least of all: a link is made after the paste, so the copy
+// would have to change to hold it, and a changed copy needs a new paste and a new link. The words stay, unlinked.
+const SHARED_LINK = /<a href="https:\/\/share\.gemini\.google\/[^"]*"[^>]*>([\s\S]*?)<\/a>/g;
+const noSharedLink = t => t.replace(SHARED_LINK, "$1");
+const guide = f => noSharedLink(noGemma(read(f).replace(/<nav>[\s\S]*?<\/nav>\n?/, "").replace(/<footer>/, '<footer>From the Gemini Canvas test copy of Harness Kit. ')));
+if ((read("teacher-guide.html").match(SHARED_LINK) || []).length !== 1) throw new Error("the teacher guide should link to the shared Canvas copy once: check the Canvas copy's guide");
 if (!/<td><b>Gemma 4 E2B<\/b>/.test(read("teacher-guide.html"))) throw new Error("the teacher guide's Gemma row has changed: check the Canvas copy's guide");
 const guides = "const HK_GUIDES = " + inScript(JSON.stringify({ student: guide("student-guide.html"), teacher: guide("teacher-guide.html") })) + ";\n";
 
@@ -117,6 +122,7 @@ before("boot", "renderAll();\n})();\n</script>\n</body>",
 
 // Every script must still parse.
 for (const m of html.matchAll(/<script(?: id="[^"]*")?>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);
+if (/share\.gemini\.google/.test(html)) throw new Error("the Canvas copy holds a shared Canvas link: it must not (see noSharedLink)");
 // Last of all, the page is given its own code to hand over: "Copy the code", for a Canvas of the reader's own.
 html = withOwnCode(html, "Harness Kit");
 const out = path.join(root, "canvas"); fs.mkdirSync(out, { recursive: true });
