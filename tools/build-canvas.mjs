@@ -1,5 +1,7 @@
-// Builds the Gemini Canvas test copy from index.html:  node tools/build-canvas.mjs
-// Writes canvas/harness-kit-canvas.html: ONE file, to paste into a Gemini Canvas. Its differences from index.html:
+// Builds the Gemini Canvas test copy from index.html:  node tools/build-canvas.mjs [folder]
+// Writes canvas/harness-kit-canvas.html (or into the folder given): ONE file, to paste into a Gemini Canvas. Its
+// differences from index.html:
+// - the site's error reports are left out (tools/strip-reports.mjs), first of all;
 // - the AI can be Gemini with no key ("canvas"): inside Gemini Canvas, a request to Google's API address with an empty
 //   key is answered by Gemini on the viewer's own Google account. Gemini can also draw the pictures and be the Looker.
 // - Gemini Nano is not allowed in Canvas's frame, so Settings offers to open the kit in a tab of its own, where it is;
@@ -15,13 +17,14 @@ import path from "node:path";
 import zlib from "node:zlib";
 import vm from "node:vm";
 import { withOwnCode } from "./canvas-own.mjs";
+import { withoutReports } from "./strip-reports.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const read = f => fs.readFileSync(path.join(root, f), "utf8").replace(/\r\n/g, "\n");
 const pieces = {};
 for (const part of read("tools/canvas-parts.js").split(/^\/\/#piece /m).slice(1)) {
   const nl = part.indexOf("\n"); pieces[part.slice(0, nl).trim()] = part.slice(nl + 1).trimEnd() + "\n";
 }
-let html = read("index.html");
+let html = withoutReports(read("index.html"));   // the error reports are for toontalk.github.io only
 const swap = (what, from, to) => {
   const n = html.split(from).length - 1;
   if (n !== 1) throw new Error(what + ": expected the text once, found it " + n + " times:\n  " + from.slice(0, 120));
@@ -125,6 +128,6 @@ for (const m of html.matchAll(/<script(?: id="[^"]*")?>([\s\S]*?)<\/script>/g)) 
 if (/share\.gemini\.google/.test(html)) throw new Error("the Canvas copy holds a shared Canvas link: it must not (see noSharedLink)");
 // Last of all, the page is given its own code to hand over: "Copy the code", for a Canvas of the reader's own.
 html = withOwnCode(html, "Harness Kit");
-const out = path.join(root, "canvas"); fs.mkdirSync(out, { recursive: true });
+const out = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "canvas"); fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, "harness-kit-canvas.html"), html);
-console.log("canvas/harness-kit-canvas.html written: " + (html.length / 1024).toFixed(0) + " KB (word list " + (packed.length / 1024).toFixed(0) + " KB of it)");
+console.log((process.argv[2] ? path.join(out, "harness-kit-canvas.html") : "canvas/harness-kit-canvas.html") + " written: " + (html.length / 1024).toFixed(0) + " KB (word list " + (packed.length / 1024).toFixed(0) + " KB of it)");

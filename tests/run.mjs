@@ -1080,5 +1080,42 @@ async function playPoem(level, h, seed) {
   ok(/does not say which level/.test(says(JSON.stringify(Object.assign({}, h, { world: "poem" })))), "file: a bare harness from the other world");
 }
 
+// ---------------- the site's error reports: once, at the top of <head>; every other edition leaves them out
+// (How they behave in the page is checked in headless Chrome by tests/reports.mjs.)
+{
+  const { withoutReports } = await import("../tools/strip-reports.mjs");
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync, readdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const BEGIN = "<!-- error-reports: begin", END = "<!-- error-reports: end -->";
+  ok(html.split(BEGIN).length === 2 && html.split(END).length === 2, "reports: the block is in index.html once");
+  const from = html.indexOf(BEGIN), to = html.indexOf(END) + END.length + 1, block = html.slice(from, to);
+  ok(from < html.indexOf("</head>") && html.indexOf("<script") > from && html.indexOf("<script", to) === html.indexOf('<script src="listener-words.js">'), "reports: it is in <head>, before every script of the kit's own");
+  const script = /^<!-- error-reports: begin[^\n]*\n<script>\n([\s\S]*)<\/script>\n<!-- error-reports: end -->\n$/.exec(block);
+  ok(!!script, "reports: it is one script between its two marker lines");
+  let parses = true; try { new vm.Script(script[1]); } catch (e) { parses = false; }
+  ok(parses && /\n\(\(\) => \{\n[\s\S]*\n\}\)\(\);\n$/.test(script[1]), "reports: its script parses, and is one function called at once (no globals but window.__report)");
+  ok(!/console\.error/.test(block) && /sendDefaultPii: false/.test(block) && !/replayIntegration|browserTracingIntegration|tracesSampleRate/.test(block), "reports: no console.error, no personal data, no replay, no tracing");
+  ok(/const SENTRY_DSN = '[^']*';/.test(block) && /location\.hostname === SITE && window\.top === window/.test(block) && /const SITE = 'toontalk\.github\.io';/.test(block), "reports: on only at toontalk.github.io, in the top window, with a DSN");
+  const stripped = withoutReports(html);
+  ok(stripped === html.slice(0, from) + html.slice(to), "reports: the strip takes out the block and its last newline, nothing else");
+  const throws = t => { try { withoutReports(t); return false; } catch (e) { return true; } };
+  ok(throws(stripped) && throws(html.replace(block, block + block)), "reports: the strip stops a build when the block is missing or there twice");
+  // Every build: none of it in what comes out
+  const clean = t => !/sentry/i.test(t) && !/error-reports/.test(t) && !/SENTRY_DSN/.test(t) && !/__reportOn/.test(t);
+  const tmp = mkdtempSync(path.join(tmpdir(), "hk-builds-"));
+  try {
+    const node = (script, dir) => spawnSync(process.execPath, [fileURLToPath(new URL("../tools/" + script, import.meta.url)), dir], { encoding: "utf8" });
+    const canvas = node("build-canvas.mjs", path.join(tmp, "canvas")), artifact = node("build-artifact.mjs", path.join(tmp, "artifact"));
+    ok(canvas.status === 0 && artifact.status === 0, "reports: both builds run", [canvas.stderr, artifact.stderr]);
+    const out = d => readdirSync(path.join(tmp, d)).map(f => [d + "/" + f, readFileSync(path.join(tmp, d, f), "utf8")]);
+    const built = [...out("canvas"), ...out("artifact")];
+    eq(built.map(b => b[0]).sort(), ["artifact/index.html", "artifact/listener-words.js", "artifact/student-guide.html", "artifact/teacher-guide.html", "canvas/harness-kit-canvas.html"], "reports: what the builds write");
+    eq(built.filter(b => !clean(b[1])).map(b => b[0]), [], "reports: no Sentry, no error-reports, no SENTRY_DSN, no __reportOn in anything built");
+    ok(readFileSync(path.join(tmp, "artifact", "index.html"), "utf8") === stripped, "reports: the claude.ai edition is index.html without the block");
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+
 console.log((fail ? "FAILED" : "ALL PASS") + ": " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

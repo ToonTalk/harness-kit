@@ -3,7 +3,7 @@
 // Canvas may) to check that the copy tries the next. Run the preview server on 8477 first.  node tools/test-canvas.mjs
 import { launch, sleep } from "./cdp.mjs";
 import { tmpdir } from "node:os";
-import { rmSync, readFileSync } from "node:fs";
+import { rmSync, readFileSync, mkdtempSync } from "node:fs";
 import path from "node:path";
 
 const FAKE = String.raw`
@@ -47,8 +47,8 @@ window.open = function (...a) { const w = realOpen.apply(this, a); window.__popp
 
 let pass = 0, failed = 0;
 const ok = (c, name, extra) => { if (c) pass++; else { failed++; console.log("FAIL  " + name + (extra !== undefined ? "  got " + JSON.stringify(extra) : "")); } };
-const profile = path.join(tmpdir(), "hk-canvas-test");
-const page = await launch({ port: 9347, profile });
+const profile = mkdtempSync(path.join(tmpdir(), "hk-canvas-test-"));   // a profile of its own, and a port Chrome picks
+const page = await launch({ port: 0, profile });
 const URL_ = "http://127.0.0.1:8477/canvas/harness-kit-canvas.html";
 try {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FAKE });

@@ -2,3 +2,4 @@ captures/
 node_modules/
 # a test picture of the Puppeteer's stage
 puppeteer-frames.png
+dist/

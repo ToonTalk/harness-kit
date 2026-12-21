@@ -66,10 +66,28 @@ everything built around it.
 - `canvas/harness-kit-canvas.html`: an edition to paste into a Gemini Canvas's code view,
   where Gemini needs no key. `node tools/build-canvas.mjs` builds it from the files above.
 - `tests/run.mjs`: `node tests/run.mjs` runs the tests (Node 24, nothing to install).
-- `tools/`: the Canvas build and its checks, the word-list build, and scripts that run the
-  kit on the browser's own model in headless Chrome or Edge.
+- `tests/reports.mjs`: `node tests/reports.mjs` checks the error reports in the real page, in
+  headless Chrome (it serves the folder itself).
+- `tools/`: the Canvas build and its checks, the claude.ai build (`node tools/build-artifact.mjs`
+  writes the files to publish into `dist/artifact/`), the word-list build, and scripts that run
+  the kit on the browser's own model in headless Chrome or Edge.
 
 Harness Kit was built with Claude (Anthropic's Claude Code) in December 2026.
+
+## Error reports
+
+On toontalk.github.io only (not on a local server, and never in the claude.ai or Gemini Canvas
+editions, whose builds leave the code out), when the page runs into an error it did not expect,
+a small notice at the bottom left asks whether to send Ken a report through Sentry. Nothing is
+sent, and Sentry's script is not even fetched, unless the visitor presses Send. "See exactly
+what would be sent" shows the report first: the error, where in the code it happened, the kit's
+version, the page's address and the browser. It never holds the harness or its job, the books
+and poems, the AI's replies, the guide's questions, a key, or anything else the page keeps in
+the browser. Failures that are not bugs are never asked about: no AI chosen, a model that is
+away, busy, slow or still downloading, a wrong key, a usage limit, pressing Stop, a file that is
+not a harness. It asks at most once about each kind of error in a visit. "Don't ask again"
+holds in that browser, and an "Ask me again" line under the kit's name undoes it. The DSN is
+`SENTRY_DSN` in the block at the top of `index.html`; while it is empty, the reports are off.
 
 ## License and credits
 
