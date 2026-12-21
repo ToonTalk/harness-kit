@@ -25,7 +25,7 @@
   const NAME = 'Harness Kit';                    // its name in the notice
   const version = () => (window.HK && window.HK.version) || '';   // HK.version, read when asked (the model layer
                                                  // loads after this block), never stored
-  const SENTRY_DSN = '';                         // Ken's harness-kit project in Sentry (public; it only accepts reports)
+  const SENTRY_DSN = 'https://e414d452db46f2766f12dc500b9bd0ff@o61153.ingest.us.sentry.io/4512641567424512';                         // Ken's harness-kit project in Sentry (public; it only accepts reports)
   const SENTRY_SDK = { src: 'https://browser.sentry-cdn.com/10.50.0/bundle.min.js',
                        integrity: 'sha384-9cVKNfUSoIRWDL3QQHe0fgJboGyb51IyiAv8x+KeuylA5GArkSaqyGFFm14hqajd' };
   const REPORT_KEY = 'harness-kit.report';       // beside harness-kit.v1 and harness-kit.keys: "never", once "Don't ask again" is pressed

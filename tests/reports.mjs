@@ -1,7 +1,7 @@
 // Checks the consent-first error reports (the block at the top of index.html's <head>) in the real page, in headless
 // Chrome.  Run with: node tests/reports.mjs   (desktop Chrome; nothing to install, and no server to start: it serves
 // the folder itself). Chrome gets a profile of its own under the system temp folder and a port it picks, so runs side
-// by side never meet. Nothing can reach Sentry: the DSN in index.html is empty, every Sentry address is blocked, and
+// by side never meet. Nothing can reach Sentry: the site is served with a made-up DSN, every Sentry address is blocked, and
 // Send goes to a stand-in (window.__sentryStub). The site, toontalk.github.io, is played by this script.
 import http from "node:http";
 import { readFileSync, existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
@@ -25,8 +25,9 @@ const server = http.createServer((req, res) => {
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const LOCAL = "http://127.0.0.1:" + server.address().port + "/";
 
-// The site, played here: https://toontalk.github.io/harness-kit/ is answered from this folder. "?dsn" serves the page
-// with a made-up DSN (so the block is on there, as it will be once Ken's DSN is in); frame.html holds the page in a frame.
+// The site, played here: https://toontalk.github.io/harness-kit/ is answered from this folder, with a made-up DSN in
+// place of Ken's (so the block is on there, as on the real site); "?nodsn" serves it with none; frame.html holds the
+// page in a frame.
 const SITE = "https://toontalk.github.io/harness-kit/";
 const FAKE_DSN = "https://public@sentry.invalid/1";
 const siteAnswer = url => {
@@ -35,9 +36,11 @@ const siteAnswer = url => {
   const f = fileAt(p || "index.html");
   if (!f) return null;
   let body = readFileSync(f, "utf8");
-  if (u.search === "?dsn" && path.basename(f) === "index.html") {
-    if (body.split("const SENTRY_DSN = '';").length !== 2) throw new Error("the block's SENTRY_DSN line has changed: mend this test");
-    body = body.replace("const SENTRY_DSN = '';", "const SENTRY_DSN = '" + FAKE_DSN + "';");
+  if (path.basename(f) === "index.html") {
+    // never Ken's real DSN in a check: the site gets a made-up one, or none at all with "?nodsn"
+    const line = body.match(/const SENTRY_DSN = '[^']*';/g);
+    if (!line || line.length !== 1) throw new Error("the block's SENTRY_DSN line has changed: mend this test");
+    body = body.replace(line[0], "const SENTRY_DSN = '" + (u.search === "?nodsn" ? "" : FAKE_DSN) + "';");
   }
   return { type: TYPES[path.extname(f)] || "text/plain", body };
 };
@@ -193,8 +196,8 @@ try {
   await page.eval("document.querySelector('#reportAgain button').click(); true");
   ok(await page.eval("localStorage.getItem('harness-kit.report')") === null && /asked again/.test(await page.eval("document.getElementById('reportAgain').textContent")), "Ask me again undoes it");
 
-  // ---- 8. The site: off with the DSN empty (as now), on with one in the top window only
-  await page.goto(SITE);
+  // ---- 8. The site: off with no DSN, on with one in the top window only
+  await page.goto(SITE + "?nodsn");
   ok(await ready(), "the page starts at toontalk.github.io");
   ok((await state()).on === false, "at the site with the DSN empty, the block is off");
   await uncaught("throw new TypeError('at the site, no DSN')");
