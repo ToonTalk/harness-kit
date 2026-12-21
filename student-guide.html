@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness Kit: a guide for students</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='8' width='36' height='46' rx='5' fill='%23fff3c4' stroke='%2322262b' stroke-width='3'/%3E%3Cpath d='M22 20h20M22 28h20M22 36h12' stroke='%2322262b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M50 40a14 14 0 1 1-6-11' fill='none' stroke='%232f6fd0' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M46 20l-1 10-9-3z' fill='%232f6fd0'/%3E%3C/svg%3E">
+<style>
+:root { --bg:#f6f4ee; --card:#fff; --ink:#22262b; --muted:#5f6772; --line:#ddd8cc; --accent:#2f6fd0;
+  --p-job:#fff3c4; --p-tools:#ececec; --p-notebook:#d9f2dc; --p-book:#d8e9fb; --p-recent:#eadcf8; --p-next:#ffe3c2; --p-dice:#d6efe9; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+nav { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); font-size:15px; background:var(--card); }
+nav a { color:var(--muted); text-decoration:none; } nav a:hover, nav a.here { color:var(--ink); } nav .brand { font-weight:650; color:var(--ink); margin-right:auto; }
+main { max-width:740px; margin:0 auto; padding:28px 20px 60px; }
+h1 { font-size:32px; line-height:1.2; margin:0 0 8px; } h2 { font-size:23px; margin:40px 0 8px; } h3 { font-size:18px; margin:24px 0 4px; }
+.lead { font-size:19px; color:var(--muted); margin:0 0 22px; }
+a { color:var(--accent); }
+code, .say { background:#efece4; border-radius:6px; padding:.1em .4em; font:.92em ui-monospace, Consolas, monospace; }
+.note { background:#e8f0fc; border-radius:12px; padding:10px 16px; margin:16px 0; }
+.try { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:4px 18px 10px; margin:14px 0; }
+.try h3 { margin-top:14px; }
+.look { color:var(--muted); font-size:16px; }
+.chip { display:inline-block; border-radius:6px; padding:0 7px; font-size:15px; }
+ol, ul { padding-left:1.4em; } li { margin:4px 0; }
+table { border-collapse:collapse; width:100%; margin:12px 0; font-size:16px; } th, td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; } th { background:var(--card); }
+footer { color:var(--muted); font-size:14px; margin-top:44px; border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body>
+<nav><a class="brand" href="index.html">Harness Kit</a><a class="here" href="student-guide.html">For students</a><a href="teacher-guide.html">For teachers</a><a href="https://docs.google.com/document/d/17SCGEy1cXMIpGNGCCK459gD-JeP0iP6zI8UpkPk9xI0/edit?usp=sharing" target="_blank" rel="noopener">About</a></nav>
+<main>
+<h1>Harness Kit: a guide for students</h1>
+<p class="lead">An AI model can't do much on its own. It reads some text and writes a little text back. Everything else is the <b>harness</b>: what the model is shown, what it is allowed to do, and when it stops. In Harness Kit the model never changes. You build the harness.</p>
+
+<div class="note"><b>Tip:</b> point at any part of the screen and wait a moment, and a box explains what it is for. On a tablet or phone, press and hold instead.</div>
+
+<h2>The one big idea</h2>
+<p>At every step, the kit writes a <b>page</b> and hands it to the AI. The AI reads the page and answers with <b>one line</b> that uses <b>one tool</b>, like <span class="say">WRITE 3: The fox flies her kite.</span> The kit does what the line says, writes a new page, and asks again.</p>
+<p>The AI <b>remembers nothing</b> from one step to the next. If something is not on the page, the AI does not know it. Nearly every problem you will meet comes back to this.</p>
+
+<h2>The screen</h2>
+<table>
+<tr><th>Where</th><th>What it is</th><th>Who decides</th></tr>
+<tr><td>Left: 📄 <b>The page</b></td><td>The parts of the page the AI reads at every step, in order. Some parts you can switch on or off; the job you write yourself.</td><td>You</td></tr>
+<tr><td>Left: 🧰 <b>The tools</b></td><td>What the AI is allowed to do. Some tools are always there. Others you can put on the bench.</td><td>You</td></tr>
+<tr><td>Left: 🔁 <b>The loop</b></td><td>When the run stops: after how many steps, and whether the kit stops it when nothing is missing.</td><td>You</td></tr>
+<tr><td>Left: 💾 <b>Keep or share this harness</b></td><td>Saves your harness as a small file or as text, and opens one that somebody gave you.</td><td>You</td></tr>
+<tr><td>Middle: <b>the run</b></td><td>Every step: what the AI did, what happened, and (one click away) every word it read, and what changed on its page since the step before.</td><td>The AI</td></tr>
+<tr><td>Right: 📖 <b>the book</b> or 📜 <b>the poem</b></td><td>What the AI has made so far.</td><td>The AI</td></tr>
+<tr><td>Right: 🧐 <b>the Inspector</b></td><td>Checks the finished work against the goal. Your harness can't talk to it.</td><td>The kit</td></tr>
+<tr><td>Right: ⚖️ <b>the bench</b></td><td>Runs your harness three times and keeps the score. It can use the same three rolls of the dice for every harness.</td><td>You press the button</td></tr>
+<tr><td>Top: 🧭 <b>Tour and questions</b></td><td>A tour of the screen, and a guide you can ask about the kit. Tick <b>🔊 Read the tour aloud</b> to hear each stop. The guide is an AI in a harness too: press <b>How the guide works</b>, or <b>What the guide read</b> under an answer, to see its page.</td><td>The tour: people. The answers: the AI</td></tr>
+</table>
+<p>The colors of the page parts on the left are the same colors you see when you click <b>What the AI read</b> on a step. That way you can see which part of the page each line came from.</p>
+
+<h2>Your first ten minutes</h2>
+<ol>
+<li>Pick <b>Picture Book, 1 · One hero</b>. Press <b>▶ Run</b> and watch.</li>
+<li>When it stops, read the <b>Inspector</b>. Something will be wrong. The starter harness is meant to fail.</li>
+<li>Click a <b>picture</b>. You will see what the Sketcher was told, and what it had to make up because the words didn't say.</li>
+<li>On a late step, click <b>What the AI read</b>. Is there anything on that page that says what the fox looks like?</li>
+<li>Now change <b>one</b> thing in the harness and press <b>▶ Run again</b>.</li>
+</ol>
+
+<h2>Picture Book</h2>
+<p>The AI writes a picture book. For each page it writes the words, then asks for a picture. The picture is drawn from the AI's words alone: the drawer never reads the story. The <b>dice</b> say how the hero looks, and the AI sees them only at its very first step. The goal is for the hero to look right in every picture.</p>
+
+<div class="try">
+<h3>Experiment 1: Where did the fox's color go?</h3>
+<p>Run the starter harness. Then open <b>What the AI read</b> on step 1 and on step 6. Find the dice on the first page. Are they on the later page? Then check yourself: on step 2, click <b>What changed on its page</b>. What is under 🔴 Gone?</p>
+<p class="look">What to look for: the AI can only describe the fox correctly if the color is somewhere on the page it is reading <em>right now</em>.</p>
+</div>
+<div class="try">
+<h3>Experiment 2: Give it a notebook</h3>
+<p>Turn on the <b>Note</b> tool and the <b>notebook</b> part. Run again. Does the AI write a note? When? What does it write?</p>
+<p class="look">What to look for: a note only helps if it is written <em>while the dice are still on the page</em>, and if the notebook is shown later. Try adding a line to the job about what to note, and when.</p>
+</div>
+<div class="try">
+<h3>Experiment 3: The drawer hasn't read the story</h3>
+<p>Click a few pictures. Compare the AI's words for the picture with what was drawn. When the AI writes “the fox” without saying its color, what happens?</p>
+<p class="look">What to look for: the drawer makes up whatever the words leave out. Could the job tell the AI to describe the fox fully in every picture request?</p>
+</div>
+<div class="try">
+<h3>Experiment 4: Take the signpost away</h3>
+<p>Turn off <b>What is missing first</b>. Run again. Does the AI still finish the book? Does it repeat itself?</p>
+<p class="look">What to look for: small models lose their place easily. One line can make a big difference.</p>
+</div>
+<div class="try">
+<h3>Experiment 5: Who decides when it is finished?</h3>
+<p>Turn off <b>Stop as soon as every page has words and a picture</b>, and turn on the <b>DONE check</b>. What changes? Does the AI ever fix a page it already made?</p>
+</div>
+<div class="try">
+<h3>Experiment 6: One tool a step, or several?</h3>
+<p>Open <b>Its exact reply</b> on a few steps. Did the AI use more than one tool? Then turn on <b>Use every tool in the AI's reply</b> and run again. Does it finish in fewer steps? Does it make more mistakes, because it does not see what one tool did before it uses the next?</p>
+<p class="look">What to look for: in Edge, Aion Instruct writes a page and draws it in one reply. With only the first tool used, it never gets past page 1.</p>
+</div>
+<div class="try">
+<h3>Experiment 7: Learn from the last run</h3>
+<p>Under the notebook, turn on <b>Start it with the last run's lessons</b>. Now each new run's notebook begins with what the Inspector found last time (marked 🧐). Run twice. Does the second run do better? Then use the bench: its three runs now learn from each other.</p>
+<p class="look">What to look for: the lessons describe the <em>last</em> run's dice, not this run's. Does the AI mix up the old fox with the new one? What could the job say to help it tell old news from new?</p>
+</div>
+<p>Levels 2 and 3 add a second animal, then a hat that arrives halfway through the story. Does your harness still work there?</p>
+
+<h2>Poem</h2>
+<p>The AI writes a poem, one line at each step, in a strict form the dice choose: how many syllables each line has (Level 1), which lines rhyme (Level 2), and the beat of every line (Level 3). The <b>Listener</b> is part of the kit. It hears a line the way a reader would say it. The AI can't hear anything; it only reads words, and it reads them in pieces that are not syllables. That is why even very strong AI models miscount syllables.</p>
+<p>The numbers next to each line are the syllables the Listener heard. Green means the line fits the dice. Click a line to see how the Listener heard each word.</p>
+
+<div class="try">
+<h3>Experiment 8: Can the AI count?</h3>
+<p>Run the starter at <b>Level 1 · Counted lines</b>. Compare each line's number with the dice. Is the AI close? Are its lines all about the same length?</p>
+</div>
+<div class="try">
+<h3>Experiment 9: Let it listen</h3>
+<p>Turn on the <b>Listen</b> tool. Now the AI can ask the Listener about a line. But look at the loop: does it ever have time to use what it hears? What else has to change for listening to help?</p>
+<p class="look">What to look for: a tool is only useful if the AI knows when to use it, sees the answer, and has steps left to act on it. Check how many of its <b>own last steps</b> it is shown.</p>
+</div>
+<div class="try">
+<h3>Experiment 10: Make counting easier</h3>
+<p>Words like “sea”, “moon” and “cold” have one syllable each. What happens if the job asks for short words? Is that a fair way to pass?</p>
+</div>
+<div class="try">
+<h3>Experiment 11: Rhymes and the beat</h3>
+<p>“Love” and “move” look as if they rhyme. Do they sound as if they do? At Level 3, which is harder for the AI: the number of syllables, or where the stress falls? Press <b>🔊 Read it aloud</b> and listen to a line that fits the beat, then to one that doesn't.</p>
+</div>
+
+<h2>Being a careful experimenter</h2>
+<ul>
+<li><b>Change one thing at a time.</b> If you change three things and the run gets better, you won't know which one helped.</li>
+<li><b>One good run can be luck.</b> The dice change every time. Use <b>the bench</b>: it runs your harness three times and puts the score in a table, beside the harnesses you tried before. Each row says what that harness was.</li>
+<li><b>Make it a fair test.</b> With new dice every run, one harness may get easy dice and another hard ones. On the bench, tick <b>Use the same 3 rolls of the dice for every harness</b>. Now every harness meets the same three. When you have a winner, untick it and run again: does it still work whatever the dice say?</li>
+<li><b>Go back to one that worked.</b> Each row of the bench table has <b>Use this harness</b>. It puts that row's harness back on the screen, and you can put yours back afterwards.</li>
+<li><b>Count the cost.</b> The bench shows how many words the AI read. Two harnesses that both pass are not equal if one makes the AI read twice as much.</li>
+<li><b>Read what the AI read.</b> When a step goes wrong, open its page before you guess why. <b>What changed on its page</b> shows what the AI has just stopped knowing.</li>
+</ul>
+
+<h2>Saving and hearing your work</h2>
+<p><b>💾 Save</b> makes one web page with the book or poem and a record of every step: the harness, every page the AI read, and every reply. Open it in any browser. It is good evidence for a report, and if something seemed broken it shows exactly what happened.</p>
+<p><b>💾 Save this harness</b> (bottom left) gives you the harness alone, as a small file or as text to copy. It holds the parts of the page, the tools, the loop and your job. No keys, settings or book are in it. Swap harnesses with a friend: <b>📂 Open a harness</b> takes a harness file or pasted text. It takes a saved book or poem too, because the harness that made it is inside. Then run your friend's harness on the bench with the same three rolls as yours.</p>
+<p><b>🔊 Read it aloud</b> reads the poem a line at a time, with a pause after each line, or the book a page at a time. A poem read as one long paragraph sounds flat; the pauses are what make it sound like a poem.</p>
+<p>Under a poem is the <b>Puppeteer's stage</b>. The Puppeteer is part of the kit, like the Sketcher. It picks who to move (a robot, a cat, a bird, a fish, or a dancer) and where (night, sea, snow…) from the poem's words, and it moves on every syllable the Listener hears, most on the strong ones. Each line's words choose the move: “sway”, “spin”, “jump”, “blur”… Press <b>🎬 Play it</b>, or read the poem aloud and it plays along. <b>What the Puppeteer understood</b> shows which word made it do what. Try it: change a word in your job so the AI writes about something else, and see who comes on stage. When you save the poem, the stage comes too: open the saved file and press 🔊 or 🎬 to show your poem to someone.</p>
+
+<h2>When things go wrong</h2>
+<ul>
+<li><b>“The AI could not be reached.”</b> Ask a grown-up to check Settings. Press ▶ again to carry on from where it stopped.</li>
+<li><b>The AI says the same thing again and again.</b> That is a real harness problem, and it is yours to solve. What on its page could tell it that it already did that?</li>
+<li><b>The run used up all its steps.</b> Did the AI waste steps? Or does it really need more?</li>
+<li><b>Put the starter harness back</b> (under the loop) undoes all your changes to this level.</li>
+</ul>
+
+<h2>Questions to finish with</h2>
+<ol>
+<li>What did the AI not know at the moment it made its mistake? Where could that knowledge have come from?</li>
+<li>Which change to your harness helped the most? How do you know it wasn't luck?</li>
+<li>Is the best harness the one that passes most often, or the one that is cheapest, or the simplest? When would each matter?</li>
+<li>A harness built for one model may not suit another. What in your harness would a stronger model not need?</li>
+</ol>
+<footer>Harness Kit. About it, and why: <a href="https://docs.google.com/document/d/17SCGEy1cXMIpGNGCCK459gD-JeP0iP6zI8UpkPk9xI0/edit?usp=sharing" target="_blank" rel="noopener">“An app for understanding and experimenting with AI agent harnesses”</a>. The Listener's word sounds come from the CMU Pronouncing Dictionary (Carnegie Mellon University, BSD-style license), with words chosen from the ENABLE word list (public domain).</footer>
+</main>
+</body>
+</html>

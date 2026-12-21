@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness Kit: a guide for teachers</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='8' width='36' height='46' rx='5' fill='%23fff3c4' stroke='%2322262b' stroke-width='3'/%3E%3Cpath d='M22 20h20M22 28h20M22 36h12' stroke='%2322262b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M50 40a14 14 0 1 1-6-11' fill='none' stroke='%232f6fd0' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M46 20l-1 10-9-3z' fill='%232f6fd0'/%3E%3C/svg%3E">
+<style>
+:root { --bg:#f6f4ee; --card:#fff; --ink:#22262b; --muted:#5f6772; --line:#ddd8cc; --accent:#2f6fd0; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+nav { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); font-size:15px; background:var(--card); }
+nav a { color:var(--muted); text-decoration:none; } nav a:hover, nav a.here { color:var(--ink); } nav .brand { font-weight:650; color:var(--ink); margin-right:auto; }
+main { max-width:740px; margin:0 auto; padding:28px 20px 60px; }
+h1 { font-size:32px; line-height:1.2; margin:0 0 8px; } h2 { font-size:23px; margin:40px 0 8px; } h3 { font-size:18px; margin:24px 0 4px; }
+.lead { font-size:19px; color:var(--muted); margin:0 0 22px; }
+a { color:var(--accent); }
+code { background:#efece4; border-radius:6px; padding:.1em .4em; font:.92em ui-monospace, Consolas, monospace; }
+.note { background:#e8f0fc; border-radius:12px; padding:10px 16px; margin:16px 0; }
+ol, ul { padding-left:1.4em; } li { margin:4px 0; }
+table { border-collapse:collapse; width:100%; margin:12px 0; font-size:16px; } th, td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; } th { background:var(--card); }
+footer { color:var(--muted); font-size:14px; margin-top:44px; border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body>
+<nav><a class="brand" href="index.html">Harness Kit</a><a href="student-guide.html">For students</a><a class="here" href="teacher-guide.html">For teachers</a><a href="https://docs.google.com/document/d/17SCGEy1cXMIpGNGCCK459gD-JeP0iP6zI8UpkPk9xI0/edit?usp=sharing" target="_blank" rel="noopener">About</a></nav>
+<main>
+<h1>Teaching with Harness Kit</h1>
+<p class="lead">A guide for teachers of middle and high school students. Students build the software around one AI model, and find out by experiment how much of what an “AI” does comes from the model and how much from its harness.</p>
+
+<h2>The idea in one paragraph</h2>
+<p>A language model reads text and writes text. An AI product, from a chatbot to a coding agent, wraps the model in a <b>harness</b>: a page of text it is shown at every step, tools it may call, and a loop that decides when to stop. Harness Kit keeps the model fixed and gives students the harness to build. Each step is a fresh call: the kit writes a page, the model answers with one line that uses one tool, and the kit carries it out. Every page the model reads is one click away, and the work is judged by an <b>Inspector</b> the harness cannot talk to. The starter harness fails in a clear way, and the students' job is to find out why and fix it.</p>
+
+<h2>What students can learn</h2>
+<ul>
+<li><b>A model has no memory between calls.</b> Whatever it “knows” at a step is what is on the page at that step. This is the most important idea, and nearly every failure in the kit comes back to it.</li>
+<li><b>Context is designed.</b> What goes on the page, in what order, and how much of it, changes what the model does. Students see that ordering and wording matter, and that more is not always better.</li>
+<li><b>Tools only help when the model knows when to use them</b>, can see what they returned, and has time left to act.</li>
+<li><b>Stopping is a design decision.</b> Who decides the work is finished: the model, the loop, or a check?</li>
+<li><b>The harness and the model must agree on the reply.</b> The kit normally does only the first tool in a reply. Some models (Aion Instruct in Edge, Gemma 4 E2B) answer with several, and stay stuck until the loop's <b>Use every tool in the AI's reply</b> switch is on. The price: the model picks its later tools before it sees what the first one did.</li>
+<li><b>Evaluation and variance.</b> The dice change every run, so one good run proves little. The bench turns runs into evidence, and counts the cost in words read.</li>
+<li><b>Models have blind spots that a harness can work around.</b> In the Poem world, a model that reads text in pieces cannot hear syllables. A tool (the Listener) can, but only if the harness lets the model use it.</li>
+</ul>
+
+<h2>The two worlds</h2>
+<table>
+<tr><th>World</th><th>The job</th><th>What makes it hard</th></tr>
+<tr><td><b>Picture Book</b> (3 levels)</td><td>Write a 6 to 8 page book; for each page, write the words and ask for a picture.</td><td>The pictures are drawn from the AI's words alone, by a drawer that never read the story. The dice decide how the hero looks, and they are on the page only at the first step. Level 2 adds a second animal; Level 3 a hat that arrives on page 4.</td></tr>
+<tr><td><b>Poem</b> (3 levels)</td><td>Write a 4 or 6 line poem, one line a step, in a form the dice choose.</td><td>Level 1 fixes the syllables in each line; Level 2 adds a rhyme scheme; Level 3 a meter (iambs or trochees). The model cannot hear; the kit's Listener can, using the CMU Pronouncing Dictionary. The Puppeteer's stage animates any poem: who and where from its words, a move for each line from its verbs, timed to the Listener's beats. It is a word list, not an AI, and it shows which word did what, so students can see how little “understanding” it takes to look lively.</td></tr>
+</table>
+
+<h2>Before the lesson</h2>
+<h3>Which AI runs the harness</h3>
+<table>
+<tr><th>Choice</th><th>Cost</th><th>What to know</th></tr>
+<tr><td><b>Gemini Nano</b>, built into Chrome</td><td>Free. Nothing leaves the computer.</td><td>Chrome on a computer (not a phone) that meets Google's hardware needs. The first use downloads the model, several gigabytes, so do it before class. Small and fast (1 to 3 seconds a step), and it fails in ways that are easy to see. Best for the lesson.</td></tr>
+<tr><td><b>Aion Instruct</b>, built into Edge</td><td>Free. Nothing leaves the computer.</td><td>Microsoft's small model, in Edge on a computer. It is off at first: in Edge 158 or later open <code>edge://flags</code>, search for “Prompt API”, set it to Enabled, and restart Edge. It needs Windows 10 or 11 or macOS 13.3 or later, about 20 GB free, and a graphics card with 3 GB of memory; <code>edge://on-device-internals</code> should say the device performance class is Medium or more. The first use downloads the model. Tried with Harness Kit on 6 December 2026. It gives the same answer every time it reads the same page, and it answers with several tools at once: WRITE a page, DRAW it, then DONE. With the starter harness the kit uses only the first tool, so it writes page 1 again and again until the steps run out. Turn on two switches in The loop: <b>Use every tool in the AI's reply</b> and the <b>DONE check</b>. Then it finished the book in 4 runs of 4, six steps each, with the hero right in 3. The poem is beyond it: in every harness we tried it wrote the same lines whatever the dice said, and never rewrote a line after the Listener gave it the count. Gemini Nano in Chrome keeps to one tool a step and needs neither switch.</td></tr>
+<tr><td><b>Gemma 4 E2B</b>, run by the page</td><td>Free. Nothing leaves the computer.</td><td>Google's small open model, run by the page itself on the graphics card, in any browser with WebGPU (desktop Chrome or Edge). It needs no switch in the browser and no key. The first time, Test the connection downloads it: 2.3 GB, kept in that browser for next time. Each later visit takes about 20 seconds to start it; then a step takes about a second. Tried with Harness Kit on 6 December 2026, in headless Chrome and Edge. Like Aion Instruct, it gives the same answer every time it reads the same page and often answers with several tools at once. The starter harness runs out of steps (it writes page 1 again). With the notebook, <b>Use every tool in the AI's reply</b> and the <b>DONE check</b>, it finished the book 2 times of 2, six steps and 12 seconds each, with the hero right. Without the notebook it finished but changed the hero. The poem is beyond it too: in every harness we tried, its lines were 6 to 10 syllables whatever the dice said. It can also be the <b>Looker</b> for real pictures (Settings, “Who looks”), so looking costs nothing: on 32 pictures Claude drew, it named every animal and almost every color the same as Claude's own Looker, but was less sure of dark colors and small things worn. It can draw too (Settings, “An AI that draws”, then “Which AI draws”), and then it is the Looker for its own pictures: a whole picture book with no key at all. Its drawings are plain: a frog or a bear is easy to see, a fox or a dragon is often a few shapes. A drawing takes it 10 to 20 seconds.</td></tr>
+<tr><td><b>Claude</b>, in the claude.ai edition</td><td>Uses a little of each student's own Claude usage.</td><td>Open the shared link while signed in to claude.ai. No key. The first run asks the student to allow it.</td></tr>
+<tr><td><b>Gemini</b>, in the Gemini Canvas copy</td><td>Uses the student's own Google account.</td><td>Open the shared Gemini link in Chrome while signed in to Google. No key. A test copy. Tried in a real Canvas on 6 December 2026: Gemini wrote poems and books, painted real pictures and looked at them, all with no key. Gemini Nano is not allowed inside Canvas; Settings offers to open the kit in a tab of its own for that.</td></tr>
+<tr><td><b>Claude, Gemini or OpenAI with a key</b></td><td>Paid by whoever owns the key.</td><td>A grown-up types the key in Settings. It stays in that browser only, and is forgotten when the tab closes unless “remember” is ticked.</td></tr>
+</table>
+<p>Pictures are drawn by the built-in <b>Sketcher</b> unless you choose otherwise in Settings. It is free, instant, and shows exactly what it made up. With a key, another AI can draw or paint the pictures instead; that is more striking, slower, and costs a little per picture. In the Gemini Canvas copy, Gemini can paint with no key, on the student's own Google account (about 10 seconds a picture).</p>
+<p>Try a full run yourself before the lesson, on the machines students will use.</p>
+
+<h3>The guide: a tour and questions</h3>
+<p><b>🧭 Tour and questions</b> gives a 16-stop tour of the screen. We wrote it, so it is the same every time and needs no AI. With <b>🔊 Read the tour aloud</b> ticked, each stop is read with the voice chosen in Settings. Students can also ask the guide questions. It answers with the same AI that runs the harness, and it can light up the part of the screen it means. It is told to give a hint or a question first when asked how to pass a level, not a whole harness. Small models answer briefly and are sometimes wrong, so it is worth checking an answer against the screen.</p>
+<p>The guide is an AI in a harness too, and it shows it: <b>How the guide works</b> explains its page, its one tool and its loop, and <b>What the guide read</b> under each answer shows every word it read. That makes a good second harness to discuss: what does the guide know about the student's screen, and how did it get there?</p>
+
+<h3>Reading aloud</h3>
+<p>The browser's own voice is free and works in most browsers; in Microsoft Edge the voices named “Natural” are much the best. On claude.ai, Claude's voice can read (Chrome or Edge on a computer). With a Google key, Gemini's voice can be directed to read like a poet. All three read a poem a line at a time with a pause after each line.</p>
+
+<h2>A first lesson (about 50 minutes)</h2>
+<ol>
+<li><b>Five minutes: the idea.</b> Show the screen. Point out that the AI reads only the page on the left, and remembers nothing else. Point at parts of the screen: each one explains itself.</li>
+<li><b>Ten minutes: watch it fail.</b> Everyone runs <b>Picture Book, Level 1</b> with the starter harness. Read the Inspector together. Ask: what did the AI not know when it described the fox on page 5? Open <b>What the AI read</b> for that step and look. <b>What changed on its page</b> on step 2 shows the dice leaving.</li>
+<li><b>Twenty minutes: fix it.</b> In pairs, students change one thing at a time and run again. When a run passes, they use the bench to test whether it was luck. With <b>Use the same 3 rolls of the dice for every harness</b> ticked, every harness meets the same three challenges, so two rows can be compared fairly. Ask them to keep their bench table.</li>
+<li><b>Ten minutes: compare.</b> Pairs share the harness that scored best on the bench, and how many words it made the AI read. They can hand it over as a file or as pasted text (<b>💾 Save this harness</b>, <b>📂 Open a harness</b>) and run each other's. Did different fixes work? Did any “fix” only work by luck?</li>
+<li><b>Five minutes: wrap up.</b> Which idea from today applies to the chatbots they use every day?</li>
+</ol>
+<p>A second lesson can move to <b>Poem, Level 1</b>. Start with the question: can an AI count syllables? Then let students discover the Listen tool, and that turning it on is not enough.</p>
+
+<h2>Questions for discussion</h2>
+<ul>
+<li>The AI made a mistake at step 9. What was on its page at step 9? What was not?</li>
+<li>Telling the model to “remember” something does not work. Why not? What does work?</li>
+<li>Is a harness that passes 3 runs of 3 better than one that passes 2 of 3 while reading half as many words?</li>
+<li>The Inspector cannot be asked anything by the harness. Why is that important for a fair test?</li>
+<li>Strong models make the same “surprising” choices again and again. What does that say about testing with only one run?</li>
+<li>Where in real AI products have you seen a notebook, a tool list, a loop that stops, or a check before “done”?</li>
+</ul>
+
+<h2>What to expect, honestly</h2>
+<ul>
+<li>The starter harness is meant to fail, and it does: with Gemini Nano the hero changed in every starter run we tried.</li>
+<li>With Gemini Nano, Picture Book Level 1 can be passed, but not easily: the best harnesses we tried passed about one run in three. That leaves room for students to do better.</li>
+<li>Poems are harder for a small model. In our runs Gemini Nano wrote lines of about seven syllables whatever the dice said, and we have not yet found a harness that gets it through Poem Level 1. Treat it as an open challenge, not a lesson with a known answer. Stronger models count better but still miscount.</li>
+<li>Small models repeat themselves, ignore instructions, and lose their place. These are not bugs in the kit; they are the problems a harness exists to solve. The kit deliberately does not hide them.</li>
+<li>Runs differ even with the same harness. That is expected, and it is why the bench exists.</li>
+</ul>
+
+<h2>Evidence of learning</h2>
+<ul>
+<li><b>The bench table</b>: each row names a harness and its score. A good report explains which change made the difference and how many runs back the claim.</li>
+<li><b>A saved book or poem</b> (💾 Save): one web page with the work and a full record of every step, including every page the AI read. Students can annotate a step where something went wrong. A saved poem can also be read aloud (in the browser's own voice) and played on the Puppeteer's stage, wherever the file is opened.
+<li><b>A harness file</b> (💾 Save this harness): the harness alone, as a few lines of text, with no keys or settings in it. A class can collect them, and anyone can open one and run it again.</li>
+<li><b>A short write-up</b>: what did the AI not know, why, and how did your harness give it that knowledge?</li>
+</ul>
+
+<h2>Privacy</h2>
+<p>Harness Kit has no server and no accounts of its own. With Gemini Nano nothing leaves the computer. With a key, each step is sent to that company's AI, and so is each question asked of the guide. In the claude.ai and Gemini editions, steps go to Claude or Gemini on the student's own account. Settings and harnesses are kept only in the browser. Saved files contain the work, the record and the name of the browser, never a key.</p>
+
+<h2>Going further</h2>
+<ul>
+<li>Find one harness that works at all three levels of a world.</li>
+<li>Run the same harness with two different AI models. What does the stronger model not need?</li>
+<li>Write the shortest job that still passes. Which words matter?</li>
+<li>Turn on <b>Start it with the last run's lessons</b> (under the notebook), so each run begins with what the Inspector found last time. This is how real AI agents keep a memory between tasks. Does it help, or does the AI confuse the last run's dice with this run's? And is a bench of three runs that learn from each other still a fair test of the harness? In our tries with Gemini Nano, a job that only said “read it, and do better” sometimes made it take the last run's fox for this one (“The fox is wearing a purple scarf, as the Inspector indicated”). After a failed run the lesson often helped; after a run that passed, it never did.</li>
+<li>Use <b>See the page as it is now</b> to predict the AI's next step before pressing <b>Step</b>.</li>
+</ul>
+
+<h2>Harness Kit and Agent Kit</h2>
+<p><a href="https://toontalk.github.io/agent-construction-kit/" target="_blank" rel="noopener">Agent Kit</a> is a sister construction kit by the same author. Both start from the same belief: you cannot see inside an AI model, but you can see, and build, everything around it. They look at that from two distances.</p>
+<p><b>Harness Kit</b> looks closely at <b>one</b> AI. Students build everything around it: the page it reads at every step, the tools it may use, and the loop that keeps it going. <b>Agent Kit</b> steps back to a <b>team</b>, which it calls a society. Students build several agents, some of them AI and some of them small programs, and the rules that pass messages between them.</p>
+<table>
+<tr><th></th><th>Harness Kit</th><th>Agent Kit</th></tr>
+<tr><td>What students build</td><td>The harness around one AI: its page, its tools, its loop and its job.</td><td>A society: AI agents, programmed agents (in editable pseudocode), a Renderer that draws Logo, and the rules that send messages between them.</td></tr>
+<tr><td>The big idea</td><td>The AI remembers nothing from one step to the next. The page is all it knows.</td><td>An agent knows only what it is sent. A team can do what no member can, and can fail in ways no member does.</td></tr>
+<tr><td>Where memory lives</td><td>On the page: the notebook, the AI's last steps, the book so far, and, if switched on, the last run's lessons.</td><td>In the messages, in each agent's own “remembers” setting, and in programs such as a Notebook or a Book that keep things for others.</td></tr>
+<tr><td>Who decides what happens next</td><td>The loop: write the page, ask the AI, do what it said, and stop when the rules of the loop say so.</td><td>The rules: who sends what to whom, round after round, until the run ends.</td></tr>
+<tr><td>Who checks the work</td><td>The Inspector, built into the kit and out of the harness's reach. It is the exam, the same for every student, with dice so that no answer can be learned by heart.</td><td>Judges and Critics are agents inside the society, and students can change or remove them. That makes it possible to ask whether a critic can be fooled.</td></tr>
+<tr><td>Programming</td><td>None. Students switch parts and tools on and off, and write the job in plain words.</td><td>Students read and edit short programs, and the AI's drawings are Logo programs they can read too.</td></tr>
+<tr><td>Measuring</td><td>The bench runs a harness three times and keeps the score beside earlier harnesses: with new dice each run, or with the same three kept rolls for a fair comparison.</td><td>The trace and the map show every message. A test bench counts how often picture-counting agents are right.</td></tr>
+<tr><td>Worlds</td><td>Two: Picture Book and Poem, three levels each, with a goal the Inspector checks.</td><td>Nine microworlds, each with a question, plus worked examples and free play (“＋ New society”).</td></tr>
+<tr><td>Help on screen</td><td>A written tour, and a guide that answers questions with the same AI and shows its own page.</td><td>The Helper, which answers questions, and <b>Build with me</b>, which helps a learner build a society of their own idea.</td></tr>
+<tr><td>Ages</td><td>About 10 to 14.</td><td>About 10 to 16.</td></tr>
+<tr><td>Which AI</td><td colspan="2">Both run for free on the computer, with the AI built into the browser (Gemini Nano in Chrome, Aion Instruct in Edge) or Gemma 4 E2B on the graphics card; on claude.ai with Claude; or with a key for Claude, Gemini or OpenAI. Both have a Gemini Canvas copy, which uses Gemini with no key.</td></tr>
+</table>
+<p><b>What each says about real AI.</b> A chat assistant or a coding agent is one model in a harness: a hidden page of instructions, a record of the conversation, tools, and a loop. Harness Kit is a small, visible version of that. Systems where several AIs and programs hand work to each other are societies, and Agent Kit is a small, visible version of those. In real products the two are nested: each agent in a society runs inside a harness of its own.</p>
+<p><b>Using them together.</b> Harness Kit is the gentler start: there is one AI to watch, nothing to program, and a clear goal. Agent Kit then asks the same questions about a team. Some pairs of activities line up well:</p>
+<ul>
+<li><b>Forgetting the hero.</b> Picture Book, One hero (the fox changes because the dice left its page) and Agent Kit's Story Chain, “Who remembers the dragon?” (the hero drifts as the story passes from writer to writer). Same problem, one AI versus a chain of them.</li>
+<li><b>A notebook.</b> Harness Kit's notebook and Note tool, and Agent Kit's Secret Number, “Can a notebook make it smarter?”. In one the AI keeps its own notes; in the other a program keeps them for it.</li>
+<li><b>Checking.</b> Harness Kit's Inspector cannot be argued with; Agent Kit's Pebble Challenge has a Critic that can be gamed. Which kind of checking would students trust, and why?</li>
+<li><b>Hearing and seeing.</b> In a Poem the AI cannot hear its lines until the Listen tool lets it. In Agent Kit's Three Eyes, three lookers count the same picture. Both ask what an AI can perceive by itself, and what has to be given to it.</li>
+</ul>
+<p>A good question for the end of either kit: which of the things you built would you still need if the AI were much stronger?</p>
+<footer>Harness Kit. About it, and why: <a href="https://docs.google.com/document/d/17SCGEy1cXMIpGNGCCK459gD-JeP0iP6zI8UpkPk9xI0/edit?usp=sharing" target="_blank" rel="noopener">“An app for understanding and experimenting with AI agent harnesses”</a>. The Listener's word sounds come from the CMU Pronouncing Dictionary (Carnegie Mellon University, BSD-style license), with words chosen from the ENABLE word list (public domain).</footer>
+</main>
+</body>
+</html>
