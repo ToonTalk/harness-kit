@@ -11,7 +11,7 @@ export async function launch({ port = 0, profile, flags = [], width = 1440, heig
   mkdirSync(profile, { recursive: true });
   const portFile = path.join(profile, "DevToolsActivePort");
   if (!port) rmSync(portFile, { force: true });
-  const proc = spawn(exe, ["--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + profile, "--window-size=" + width + "," + height, "--no-first-run", "--no-default-browser-check", ...flags, "about:blank"], { stdio: "ignore" });
+  const proc = spawn(exe, ["--headless=new", "--mute-audio", "--remote-debugging-port=" + port, "--user-data-dir=" + profile, "--window-size=" + width + "," + height, "--no-first-run", "--no-default-browser-check", ...flags, "about:blank"], { stdio: "ignore" });
   let target = null;
   for (let i = 0; i < 60 && !target; i++) {
     await new Promise(r => setTimeout(r, 250));
