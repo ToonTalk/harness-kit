@@ -236,8 +236,9 @@ try {
   // ---- 2. Inside a frame, as in Canvas, and a tab of its own
   await page.goto("http://127.0.0.1:8477/canvas/");
   await page.eval(`document.body.innerHTML = '<iframe id="f" src="${URL_}" style="width:1400px;height:900px"></iframe>'`);
-  await sleep(2000);
   const F = "document.querySelector('#f').contentWindow";
+  for (let i = 0; i < 60 && !(await page.eval(F + ".document.readyState === 'complete' && " + F + ".HK_FRAME !== undefined && !!" + F + ".document.querySelector('[data-act=run]')")); i++) await sleep(250);   // a busy computer can take longer than 2 seconds
+  await sleep(800);
   ok(await page.eval(F + ".HK_FRAME === true && " + F + ".HK_POPPED === false"), "in a frame it knows it is the frame");
   await page.eval(F + ".document.querySelector('[data-act=settings]').click()");
   await sleep(300);

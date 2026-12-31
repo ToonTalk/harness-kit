@@ -1,0 +1,17 @@
+[
+  { "id": "n1", "text": "An AI can do a lot. But a lot depends on what you build around it. That part is called the harness." },
+  { "id": "n2", "text": "Here, one AI will make a picture book. The dice have chosen its hero: a white fox with a green backpack." },
+  { "id": "n3", "text": "Press Run, and it works one step at a time. It writes a page, then asks for a picture." },
+  { "id": "n4", "text": "But wait. That's a different fox in nearly every picture!" },
+  { "id": "n5", "text": "The Inspector noticed too." },
+  { "id": "n6", "text": "Why did that happen? Click, and you can read exactly what the AI read." },
+  { "id": "n7", "text": "This page is all it knows. The dice were only on its first page, so it has forgotten the fox." },
+  { "id": "n8", "text": "So let's change the harness. We give the AI a notebook, and a tool for writing in it." },
+  { "id": "n9", "text": "Then we tell it, in our own words, how to use them." },
+  { "id": "n10", "text": "Now the same AI tries again, with a new fox. First, it writes itself a note." },
+  { "id": "a1", "who": "ai", "text": "The fox has orange fur and wears a black bow." },
+  { "id": "n11", "text": "That note is on every page it reads. So this time, the fox stays the same." },
+  { "id": "n12", "text": "Every check passes. The AI didn't get smarter. Its harness got better." },
+  { "id": "n13", "text": "One good run could be luck. So the bench runs it three more times, and keeps score." },
+  { "id": "n14", "text": "Harness Kit. What will you build around an AI?" }
+]

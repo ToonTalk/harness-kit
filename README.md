@@ -6,6 +6,8 @@ result is good. They use it to make picture books and poems.
 
 **Try it:** https://toontalk.github.io/harness-kit/
 
+**Watch it:** [a short film, and how Harness Kit was made](https://toontalk.github.io/harness-kit/making-of.html)
+
 **With no key, in Gemini Canvas:** https://share.gemini.google/6AiBGwZCAsE1 is a copy in which
 Gemini runs the harness and paints the pictures, through your own Google account. The link is
 a snapshot made on 21 December 2026, so it can be older than the app. If Gemini refuses your
@@ -63,6 +65,9 @@ everything built around it.
 - `listener-words.js`: the Listener's word list (the stress of each syllable and the rhyme of
   each word), loaded by `index.html`.
 - `student-guide.html`, `teacher-guide.html`, `SPEC.md`.
+- `making-of.html`: how the kit was made, with the film (`demo.mp4`, its captions `demo.vtt` and its
+  still picture `demo-poster.jpg`). `tools/make-demo-video.mjs` makes the film from `tools/demo-story.js`
+  (what happens), `tools/demo-words.json` (what is said) and `tools/demo-run.json` (the AI's recorded answers).
 - `canvas/harness-kit-canvas.html`: an edition to paste into a Gemini Canvas's code view,
   where Gemini needs no key. `node tools/build-canvas.mjs` builds it from the files above.
 - `tests/run.mjs`: `node tests/run.mjs` runs the tests (Node 24, nothing to install).

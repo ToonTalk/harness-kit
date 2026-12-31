@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Harness Kit was made</title>
+<meta name="description" content="How Ken Kahn and Claude built Harness Kit, an app in which students build the harness around one AI model: what was asked, what real models did, and what went wrong.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='8' width='36' height='46' rx='5' fill='%23fff3c4' stroke='%2322262b' stroke-width='3'/%3E%3Cpath d='M22 20h20M22 28h20M22 36h12' stroke='%2322262b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M50 40a14 14 0 1 1-6-11' fill='none' stroke='%232f6fd0' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M46 20l-1 10-9-3z' fill='%232f6fd0'/%3E%3C/svg%3E">
+<style>
+:root { --bg:#f6f4ee; --card:#fff; --ink:#22262b; --muted:#5f6772; --line:#ddd8cc; --accent:#2f6fd0;
+  --p-job:#fff3c4; --p-tools:#ececec; --p-notebook:#d9f2dc; --p-book:#d8e9fb; --p-recent:#eadcf8; --p-next:#ffe3c2; --p-dice:#d6efe9; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 system-ui, "Segoe UI", Roboto, sans-serif; }
+nav { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); font-size:15px; background:var(--card); }
+nav a { color:var(--muted); text-decoration:none; } nav a:hover, nav a.here { color:var(--ink); } nav .brand { font-weight:650; color:var(--ink); margin-right:auto; }
+main { max-width:740px; margin:0 auto; padding:28px 20px 60px; }
+h1 { font-size:32px; line-height:1.2; margin:0 0 8px; } h2 { font-size:23px; margin:40px 0 8px; } h3 { font-size:18px; margin:24px 0 4px; }
+.lead { font-size:19px; color:var(--muted); margin:0 0 22px; }
+a { color:var(--accent); }
+code, .say { background:#efece4; border-radius:6px; padding:.1em .4em; font:.92em ui-monospace, Consolas, monospace; }
+.note { background:#e8f0fc; border-radius:12px; padding:10px 16px; margin:16px 0; }
+.try { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:4px 18px 10px; margin:14px 0; }
+.try h3 { margin-top:14px; }
+.look { color:var(--muted); font-size:16px; }
+.chip { display:inline-block; border-radius:6px; padding:0 7px; font-size:15px; }
+ol, ul { padding-left:1.4em; } li { margin:4px 0; }
+table { border-collapse:collapse; width:100%; margin:12px 0; font-size:16px; } th, td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; } th { background:var(--card); }
+footer { color:var(--muted); font-size:14px; margin-top:44px; border-top:1px solid var(--line); padding-top:14px; }
+video { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:12px; border:1px solid var(--line); background:#1c2430; margin:16px 0 6px; }
+figure { margin:20px 0; } figure img { display:block; width:100%; height:auto; border-radius:12px; border:1px solid var(--line); } figcaption { color:var(--muted); font-size:15px; margin-top:6px; }
+blockquote { margin:14px 0; padding:4px 18px; border-left:4px solid var(--accent); }
+.facts { display:grid; grid-template-columns:repeat(auto-fit, minmax(128px, 1fr)); gap:10px; margin:20px 0; padding:0; list-style:none; }
+.facts li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:0; font-size:15px; color:var(--muted); line-height:1.4; } .facts b { display:block; font-size:25px; color:var(--ink); }
+.scroll { overflow-x:auto; } .date { color:var(--muted); font-weight:400; font-size:17px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<nav><a class="brand" href="index.html">Harness Kit</a><a href="student-guide.html">For students</a><a href="teacher-guide.html">For teachers</a><a class="here" href="making-of.html">How it was made</a><a href="https://docs.google.com/document/d/17SCGEy1cXMIpGNGCCK459gD-JeP0iP6zI8UpkPk9xI0/edit?usp=sharing" target="_blank" rel="noopener">About</a><a href="https://github.com/ToonTalk/harness-kit" target="_blank" rel="noopener">Code</a></nav>
+<main>
+<h1>How Harness Kit was made</h1>
+<p class="lead">Harness Kit is an app in which students build everything <em>around</em> an AI: what it reads, what it can do, and when it stops. Ken Kahn and Claude built it in December 2026. This page tells what was asked, what real AI models did, and what went wrong.</p>
+
+<video id="film" controls preload="metadata" poster="demo-poster.jpg" aria-label="A film of Harness Kit, 1 minute and 45 seconds long"><source src="demo.mp4" type="video/mp4"><track kind="captions" src="demo.vtt" srclang="en" label="English">Your browser cannot play this film. <a href="demo.mp4">Download it</a>.</video>
+<p class="look">The kit in 1 minute and 45 seconds, with captions. <a href="#film-made">How the film was made</a>, and what in it is real.</p>
+
+<div class="note">Ken had the ideas and judged the results. Claude, working in Claude Code on Ken's computer, wrote the program, tried it on real models and wrote this page from the project's own records. Three versions of Claude took part: Fable 5.2, Opus 5.5 and Opus 5.6. Ken's own account is his post, <a href="https://docs.google.com/document/d/17SCGEy1cXMIpGNGCCK459gD-JeP0iP6zI8UpkPk9xI0/edit?usp=sharing" target="_blank" rel="noopener">“An app for understanding and experimenting with AI agent harnesses”</a>.</div>
+
+<ul class="facts">
+<li><b>18 hours</b>from the first question to the third version, 0.3</li>
+<li><b>About 50</b>messages from Ken, many of them only a few words</li>
+<li><b>About 2,000</b>actions by Claude: reading, editing, testing</li>
+<li><b>About 4,200</b>lines in the one file that is the app</li>
+<li><b>500</b>automatic checks of the part that runs the AI</li>
+</ul>
+
+<h2>The question</h2>
+<p>It began on December 4 with a doubt. Ken already had <a href="https://toontalk.github.io/agent-construction-kit/" target="_blank" rel="noopener">Agent Kit</a>, in which students build societies of AI agents.</p>
+<blockquote><p>Can we make a harness construction kit that is significantly different from the Agent Kit we built? Or are they too similar?</p></blockquote>
+<p>The answer they settled on was a single sentence, and it still runs the whole design: <b>the AI knows only what is on its page, and you build the page.</b> Agent Kit is about many agents and who tells what to whom. Harness Kit has one AI. At every step the kit writes it a fresh page, the AI answers with one line, and everything it is not shown is forgotten.</p>
+
+<h2>The first evening: a small model as the teacher <span class="date">December 4</span></h2>
+<p>The first model was Gemini Nano, the small AI inside Chrome. Claude ran it about 40 times that evening, and nearly every surprise changed the kit.</p>
+<div class="scroll"><table>
+<tr><th>What Nano did</th><th>What changed</th></tr>
+<tr><td>Shown the example <code>WRITE 3: the words for page 3</code>, it wrote exactly that.</td><td>The tool list now shows the shape of an answer, with an example from a different book.</td></tr>
+<tr><td>With the job at the top of its page, it wrote a note first in 0 of 6 tries. With the job near the end, 6 of 6.</td><td>The job moved to the end of the page. A model follows what it read last.</td></tr>
+<tr><td>It lost its place and wandered between pages.</td><td>One line now names the first thing still missing. A student can switch it off and watch the wandering come back.</td></tr>
+<tr><td>Told “your first step must be a note”, it wrote four notes. It reads its page fresh each time, so every step looked like the first.</td><td>Nothing. “If your notebook is empty…” works, and that is for students to find.</td></tr>
+</table></div>
+<p>One rule came out of that evening: the harness a student starts with must fail in <b>one</b> clear way. The AI finishes the book, but the fox changes from picture to picture.</p>
+<figure><img src="screenshots/starter.jpg" alt="The kit after a run with the starting harness. Six pictures of the fox: two blue ones in red hats, then a yellow, a purple, a green and a red one." loading="lazy"><figcaption>The same failure today, from the film. The dice asked for a white fox with a green backpack. The words the AI wrote were fine. It just no longer knew what its fox looked like.</figcaption></figure>
+
+<h2>A strong model spoils the lesson <span class="date">December 5</span></h2>
+<p>Then Ken tried Claude Sonnet, a much stronger model, on the same starting harness. It passed. It had not remembered anything. Asked for a surprising color, it had chosen a purple fox, and a strong model makes the same “surprising” choice nearly every time.</p>
+<p>So the kit now rolls <b>dice</b> for the hero's look and shows them to the AI once, on its first page. The look became something to remember instead of something to choose, and a lucky habit no longer passes.</p>
+<p>The same day brought pictures by other AIs, a saved book that holds the full record of how it was made, and a second world, in which the AI writes poems.</p>
+
+<h2>Leaving problems in <span class="date">December 5</span></h2>
+<p>With its notebook on, Nano sometimes wrote the same note 10 or 20 times until its steps ran out. Claude could have made the kit catch that. Ken's answer was four words:</p>
+<blockquote><p>Leave it for students</p></blockquote>
+<p>That became a habit of the project. A fault in the kit gets mended. A problem that a better harness could solve is what the kit is for.</p>
+
+<h2>The poem nobody could write <span class="date">December 5 and 6</span></h2>
+<p>In the Poem world the dice choose how many syllables each line must have. A part of the kit called the Listener counts them, using the sounds of 53,848 words from a pronouncing dictionary.</p>
+<p>Nano never managed it. Claude then went looking for a harness that would help, using only what a student can change, and made 16 more runs. None passed; the best had two lines of six right. Asked directly for a line of a given length, Nano was nearly always one syllable over. Two other small models failed too.</p>
+<p>The level seems to be out of reach for that model, whatever harness it is given. Knowing when the problem is the model, not the harness, is worth learning as well.</p>
+<figure><img src="screenshots/puppeteer.png" alt="Six moments from the Puppeteer's stage: a robot under a spotlight sways, steps, spins and blurs, and a blue bird stands on a beach at night." loading="lazy"><figcaption>One poem was about a robot learning to dance, and Ken asked for some animation to go with it. The Puppeteer reads the poem's words and moves to its beat. It is ordinary program code, not an AI.</figcaption></figure>
+
+<h2>More AIs to try <span class="date">December 6</span></h2>
+<p>The busiest day. Ken asked about one AI after another, and each showed something different about harnesses.</p>
+<ul>
+<li><b>Aion Instruct</b>, inside Microsoft's Edge, answers with several tools at once. The kit used only the first, so Aion went round and round on page 1. A new switch, “use every tool in the AI's reply”, let it finish the book in 4 runs of 4. A harness has to suit its model.</li>
+<li><b>Gemma 4</b>, an open model from Google, runs inside the page on the computer's own graphics card. It can look at pictures as well as write.</li>
+<li><b>Gemini</b> needs no key inside Google's Gemini Canvas, so a copy of the kit was made to run there. It even paints the pictures.</li>
+</ul>
+<p>Painting showed up a fault in the dice. They had asked for a red fox. But a “red fox” is the ordinary orange kind, so the painter painted it orange, and the kit marked it wrong. The dice no longer choose red for a fox.</p>
+<p>That day also added a guided tour, with an AI that answers questions. The guide has a harness of its own, and students can open it and read what it was given.</p>
+
+<h2>A review by a rival <span class="date">December 14</span></h2>
+<p>Ken showed the kit to another company's model, GPT 6.3 Astra, and passed its comments to Claude, asking for an opinion before giving his own. The review led to version 0.7. A student can now see <b>what changed on the page</b> from one step to the next, compare harnesses with the same dice, and save a harness as a file to share.</p>
+<p>Claude found five bugs of its own making while checking the review's points. In one of them the bench, which keeps score, had been putting runs judged by different judges in the same row.</p>
+<p>Not everything went in. The review suggested going back to an earlier step and trying again from there. Ken decided it would add more complexity than it was worth.</p>
+<p>A week later, on December 21, the kit became public.</p>
+
+<h2>A download nobody mentioned <span class="date">December 31</span></h2>
+<p>Gemma comes in two sizes, and on the last day of the year the larger one, E4B, was added. It is a 3.4 GB download. Ken tried it on the live page, and for much more than a minute all he saw was “Step 1: the AI is reading its page…”.</p>
+<p>It was not reading. It was downloading, and the screen did not say so. Claude's tests had missed it, because they loaded the file from the same computer, which takes seconds. The kit now says what it is waiting for, and asks before a run downloads anything.</p>
+<p>Another surprise was that the larger model did not do better here. With the notebook on, the small one kept the fox right in 4 books of 4, and the large one in 3 of 4, taking twice as long. That is too few books to rank them, but enough to say that a bigger model does not replace a good harness.</p>
+
+<h2>How it was checked</h2>
+<p>Most of the work went like this: Ken tried the kit and said what he saw, often in one line. Claude changed it, ran the checks, tried it in a browser nobody sees, and reported back. When a book went wrong, Ken sent the saved file, and the record inside showed what the AI had read at each step.</p>
+<p>The automatic checks use a scripted stand-in for the AI, so they are quick and always the same. They show that the kit does what it should. They cannot show what a real model will do, so real runs were made as well, well over a hundred of them, mostly with the free models that run on the computer itself.</p>
+
+<h2 id="film-made">How the film was made</h2>
+<p>The film shows the real page. The AI is Gemma 4 E4B, and every answer in the film is one it gave to exactly the page of words you see. The scores are the real ones too: with the starting harness it got the fox wrong in every picture, and with the notebook it got the fox right in that run and in all three runs on the bench. The answers were recorded first and are played back at a steady pace, because on a real screen some steps take a second and some take three.</p>
+<p>The opening, the pointer, the rings of light and the last card were added for the film, and the dice were fixed so that the recorded run and the filmed one have the same foxes. The voices are computer voices from OpenAI. The program that makes the film, with the recorded answers, is <a href="https://github.com/ToonTalk/harness-kit/blob/main/tools/make-demo-video.mjs" target="_blank" rel="noopener">in the project's code</a>.</p>
+<figure><img src="screenshots/notebook.jpg" alt="The kit after a run with the notebook. The pictures all show the same orange fox in a black bow." loading="lazy"><figcaption>The same AI with a notebook. It wrote itself one line, “The fox has orange fur and wears a black bow”, and read that line at every step.</figcaption></figure>
+
+<h2>What is not known yet</h2>
+<ul>
+<li>This page has nothing to report from a classroom. The evidence here is about how AIs behave, not about what students learn.</li>
+<li>Gemma was tried on one computer with a strong graphics card. How it does on a school laptop is untested.</li>
+<li>Most runs came in threes and fours. Small differences between models may be chance.</li>
+</ul>
+<p>The design, with every measurement mentioned here, is in <a href="https://github.com/ToonTalk/harness-kit/blob/main/SPEC.md" target="_blank" rel="noopener">the spec</a>. The best way to see what a harness does is to <a href="index.html">change one</a>.</p>
+
+<footer>Harness Kit. Made by Ken Kahn and Claude, December 2026. Free to use and change (MIT license).</footer>
+</main>
+</body>
+</html>

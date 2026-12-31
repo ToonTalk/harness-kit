@@ -790,6 +790,22 @@ changed at step 2, a bench of two harnesses on the same kept rolls, Use this har
 the text of a saved harness, opening by paste at this level and at another, and a refused paste. Not tried:
 choosing a file through the browser's own chooser, and any of it with a real AI.
 
+## The film and the Making Of page (Ken, 31 December 2026)
+
+`making-of.html` tells how the kit was made and plays the film (`demo.mp4`, captions `demo.vtt`, still picture
+`demo-poster.jpg`). The Guide box, both guides and the README link to it by its full address, since the claude.ai
+and Canvas copies do not hold it. `tools/make-demo-video.mjs` makes the film:
+
+- `record` has the real Gemma 4 E4B do the film's five runs and keeps each page it read with its answer in
+  `tools/demo-run.json`. With the film's dice (seed 88) the starter harness got the fox wrong in all six pictures;
+  the notebook harness (notebook, Note, every tool, DONE check, a job that says how to use them) got every check
+  right in its one run and in 3 of 3 on the bench.
+- `film` plays `tools/demo-story.js` in the real page with a clock of its own, a picture at a time, and hands back the
+  recorded answers. If a page differs from the recorded one by a single character it says "NOT RECORDED" and stops:
+  after a change to the words the AI reads, `record` again.
+- `voice` makes the narration (`tools/demo-words.json`) with OpenAI; `mix` puts it together; `look 12 30.5` shows
+  single moments.
+
 ## Models
 
 Gemini Nano built into Chrome (free, nothing leaves the computer), Gemma 4 run by the page (free, nothing
