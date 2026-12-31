@@ -695,6 +695,13 @@ slowed by it. Few runs, so small differences mean little:
 
 E2B stays the one chosen at first: smaller, quicker, and at least as faithful to its notes.
 
+Mended the same day, after Ken's first try on the live page: a run with a size that was not downloaded yet fetched all
+of it while the screen said only "the AI is reading its page…". Now the waiting line (`gemmaWait`, in a run and in the
+guide) says "Gemma 4 E4B is being downloaded, which happens only once: 23% of 3.4 GB", then "is starting on the
+graphics card" (`gemmaSay`, `gemmaDoing`, `gemmaWatch`). Stop ends the wait and gives up the download; two askers
+share one download. The Settings row is just "Gemma 4", names both sizes' downloads and says which are here;
+"Which Gemma" appears when it is chosen.
+
 ## Version 0.7: seeing what changed, fair comparisons, and harnesses as files (14 December 2026)
 
 From a review by GPT 6.3 Astra (Ken: "Go ahead with your 0.7 plan"). The review's strongest point: the kit's

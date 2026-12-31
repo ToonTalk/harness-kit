@@ -2059,42 +2059,79 @@ const gemmaBlobs = {};    // with no Cache Storage, the downloaded files by size
 const gemmaCache = () => (G.caches && typeof G.caches.open === "function" ? G.caches.open(GEMMA.cache) : null);
 async function gemmaStatus(g) {
   if (!G.navigator || !G.navigator.gpu) return "none";
-  if ((gemmaNow && gemmaNow.id === g.id) || gemmaBlobs[g.id]) return "available";
+  if ((gemmaNow && gemmaNow.id === g.id && gemmaNow.ready) || gemmaBlobs[g.id]) return "available";
   try { const c = await gemmaCache(); const r = c && await c.match(g.url); return r ? "available" : "downloadable"; }
   catch (e) { return "downloadable"; }
 }
+// What Gemma is busy with before it can answer (downloading, starting), so the screen can say so during a run.
+let gemmaSaid = "", gemmaTell = null;
+const gemmaDoing = () => gemmaSaid;
+const gemmaWatch = f => { gemmaTell = f; };
+function gemmaSay(t) { if (t === gemmaSaid) return; gemmaSaid = t; if (gemmaTell) gemmaTell(t); }
+// Waits for a promise, but no longer than until Stop is pressed.
+const orStop = (p, signal) => (!signal ? p : new Promise((ok, no) => {
+  const s = () => no(fail("Stopped.", "stopped"));
+  if (signal.aborted) s(); else signal.addEventListener("abort", s, { once: true });
+  p.then(ok, no).finally(() => signal.removeEventListener("abort", s));
+}));
 // Downloads the model once, reporting how much has come (0 to 1). With no Cache Storage (a page opened as a file),
-// it is kept for this visit only.
-async function gemmaPrepare(g, onProgress) {
+// it is kept for this visit only. Asked for twice at once, it is still one download; when everyone who asked has
+// pressed Stop, it is given up.
+const gemmaGets = {};
+async function gemmaPrepare(g, onProgress, signal) {
   if (!G.navigator || !G.navigator.gpu) throw fail("This browser cannot run Gemma here: it needs WebGPU, which desktop Chrome and Edge have.", "config");
   if (gemmaBlobs[g.id]) return;
   const cache = await Promise.resolve(gemmaCache()).catch(() => null);
   if (cache && await cache.match(g.url)) return;
-  let res;
-  try { res = await fetch(g.url); } catch (e) { throw fail("Gemma could not be downloaded: " + (e.message || e), "network"); }
+  let get = gemmaGets[g.id];
+  if (!get) {
+    get = gemmaGets[g.id] = { ctl: new AbortController(), tells: [], wants: 0 };
+    get.done = gemmaDownload(g, cache, get).finally(() => { delete gemmaGets[g.id]; gemmaSay(""); });
+  }
+  if (onProgress) get.tells.push(onProgress);
+  get.wants++;
+  try { await orStop(get.done, signal); }
+  catch (e) { if (signal && signal.aborted && --get.wants === 0) get.ctl.abort(); throw e; }
+}
+async function gemmaDownload(g, cache, get) {
+  const signal = get.ctl.signal;
+  let res, got = 0;
+  gemmaSay(g.name + " is being downloaded, which happens only once: 0% of " + gemmaGB(g));
+  try { res = await fetch(g.url, { signal }); } catch (e) { throw signal.aborted ? fail("Stopped.", "stopped") : fail("Gemma could not be downloaded: " + (e.message || e), "network"); }
   if (!res.ok || !res.body) throw fail("Gemma could not be downloaded (the server said " + res.status + ").", "network", res.status);
-  let got = 0;
-  const counted = res.body.pipeThrough(new TransformStream({ transform(chunk, ctl) { got += chunk.length; if (onProgress) onProgress(Math.min(1, got / g.size)); ctl.enqueue(chunk); } }));
+  const counted = res.body.pipeThrough(new TransformStream({ transform(chunk, ctl) {
+    got += chunk.length;
+    const part = Math.min(1, got / g.size);
+    get.tells.forEach(f => f(part));
+    gemmaSay(g.name + " is being downloaded, which happens only once: " + Math.round(part * 100) + "% of " + gemmaGB(g));
+    ctl.enqueue(chunk);
+  } }));
   try {
     if (cache) {
       if (G.navigator.storage && G.navigator.storage.persist) G.navigator.storage.persist().catch(() => {});
       await cache.put(g.url, new Response(counted, { headers: { "content-type": "application/octet-stream", "content-length": String(g.size) } }));
     } else gemmaBlobs[g.id] = await new Response(counted).blob();
-  } catch (e) { throw fail("Gemma could not be kept in this browser: " + (e.message || e) + ". It needs about " + (g.size * 1.07 / 1e9).toFixed(1) + " GB of free space.", "network"); }
+  } catch (e) {
+    if (signal.aborted) throw fail("Stopped.", "stopped");
+    throw fail("Gemma could not be kept in this browser: " + (e.message || e) + ". It needs about " + (g.size * 1.07 / 1e9).toFixed(1) + " GB of free space.", "network");
+  }
 }
 // Starts one size. The other, if it was on the graphics card, finishes its calls and is taken off first.
-function loadGemma(g) {
+function loadGemma(g, signal) {
   if (gemmaNow && gemmaNow.id === g.id) return gemmaNow;
-  const old = gemmaNow, now = gemmaNow = { id: g.id, engine: null, calls: Promise.resolve() };
+  const old = gemmaNow, now = gemmaNow = { id: g.id, engine: null, ready: false, calls: Promise.resolve() };
   now.engine = (async () => {
     if (old) { try { await old.calls; await (await old.engine).delete(); } catch (e) { /* it never started, or is already gone */ } }
-    await gemmaPrepare(g);
+    await gemmaPrepare(g, null, signal);
+    gemmaSay(g.name + " is starting on the graphics card (about 20 seconds)…");
     const L = await import(GEMMA.lib);
     let model = gemmaBlobs[g.id];
     if (!model) { const cache = await gemmaCache(); model = await (await cache.match(g.url)).blob(); }
     // With eyes: the vision part is on, for one picture a conversation (each look is a new conversation).
-    return L.Engine.create({ model, backend: L.Backend.GPU_ARTISAN, mainExecutorSettings: { maxNumTokens: GEMMA.maxTokens, maxNumImages: 1 }, visionBackend: L.Backend.GPU });
-  })().catch(e => { if (gemmaNow === now) gemmaNow = null; throw e.kind ? e : fail("Gemma could not start: " + (e.message || e), "gemma"); });
+    const engine = await L.Engine.create({ model, backend: L.Backend.GPU_ARTISAN, mainExecutorSettings: { maxNumTokens: GEMMA.maxTokens, maxNumImages: 1 }, visionBackend: L.Backend.GPU });
+    now.ready = true;
+    return engine;
+  })().catch(e => { if (gemmaNow === now) gemmaNow = null; throw e.kind ? e : fail("Gemma could not start: " + (e.message || e), "gemma"); }).finally(() => gemmaSay(""));
   return now;
 }
 // Each step is a new conversation, so the model sees only the page, as with every other model the kit runs.
@@ -2103,9 +2140,9 @@ async function callGemma(g, text, signal, picture) {
   let conv = null, over = null;
   const stop = () => { if (conv) conv.cancel(); };
   try {
-    const now = loadGemma(g), before = now.calls, mine = new Promise(r => { over = r; });
+    const now = loadGemma(g, signal), before = now.calls, mine = new Promise(r => { over = r; });
     now.calls = before.then(() => mine);
-    const engine = await now.engine;
+    const engine = await orStop(now.engine, signal);
     if (signal && signal.aborted) throw fail("Stopped.", "stopped");
     conv = await engine.createConversation({});
     if (signal) signal.addEventListener("abort", stop);
@@ -2718,7 +2755,7 @@ function tourSpeech(stop) {
 }
 
 Object.assign(HK, { COLORS, COLOR_NAMES, ANIMALS, WEARS, PROPS, LEVELS, puppetPlan, PUPPET_SAYS, PUPPET_NAMES, drawStage, drawPuppet, puppetWhyHTML, TOOLS, DEFAULT_MODELS, levelById, starterHarness, toolOn, parseDescription, describeScene, castPhrase, sceneSVG,
-  countWords, newRun, buildPage, parseAction, parseActions, MAX_TOOLS, actionText, runTool, step, missing, inspect, runNotes, harnessSummary, harnessDiff, benchSig, benchHarness, rollSet, pageChanges, HARNESS_KIND, cleanHarness, harnessFile, readHarness, makeModel, modelLabel, scriptedModel, nanoStatus, nanoPrepare, GEMMA, GEMMAS, gemmaOf, gemmaGB, gemmaStatus, gemmaPrepare,
+  countWords, newRun, buildPage, parseAction, parseActions, MAX_TOOLS, actionText, runTool, step, missing, inspect, runNotes, harnessSummary, harnessDiff, benchSig, benchHarness, rollSet, pageChanges, HARNESS_KIND, cleanHarness, harnessFile, readHarness, makeModel, modelLabel, scriptedModel, nanoStatus, nanoPrepare, GEMMA, GEMMAS, gemmaOf, gemmaGB, gemmaDoing, gemmaWatch, gemmaStatus, gemmaPrepare,
   rollDice, diceText, setSample, PICTURE_MODELS, PICTURE_STYLE, LOOK_QUESTION, DRAW_ASK, DRAW_MODELS, LOOK_MODELS, svgFrom, pictureOrder, hasPic, sceneOf, lookAtAll, needsLook, pictureSetup, makePainter, makeLooker, scriptedPictures, findImage, interactionText, bookFile, recordData,
   WORLDS, toolsOf, hearWord, hearLine, heardScheme, rhymeWith, fitsBeat, beatText, countText, listenLine, listenReport, hasWordList, stressWord,
   VOICE_MODELS, GEMINI_VOICES, READ_STYLES, readingText, speakGemini, findAudio, builtIn,
@@ -3067,6 +3104,10 @@ function stepHTML(s) {
   if (open.raw[s.n]) h += '<pre class="raw">' + esc(s.reply) + "</pre>";
   return h + "</li>";
 }
+// A waiting line that says what Gemma is doing first, when it must be downloaded or started before it can answer.
+const gemmaBusy = () => (settings().connection === "gemma" || pics().lookBy === "gemma" ? HK.gemmaDoing() : "");
+const gemmaWait = words => '<span class="gemmawait" data-words="' + esc(words) + '">' + esc(gemmaBusy() || words) + "</span>";
+HK.gemmaWatch(() => document.querySelectorAll(".gemmawait").forEach(e => { e.textContent = gemmaBusy() || e.dataset.words; }));
 function renderRun() {
   const h = harness(), over = run.status === "done" || run.status === "out";
   let s = '<section class="card"><div class="controls">';
@@ -3081,7 +3122,7 @@ function renderRun() {
   if (!run.steps.length && !busy && !run.error) s += '<p class="empty">Press ▶ Run to watch the AI ' + (run.world === "poem" ? "write the poem" : "make the book") + '.<br>Each step, it reads its page and uses ' + (h.loop.everyTool ? "one tool or several" : "one tool") + '.</p>';
   s += '<ol class="steps">' + run.steps.map(stepHTML).join("") + "</ol>";
   const WAIT = { thinking: "the AI is reading its page…", painting: "the picture maker is making the picture…", looking: "the Looker is looking at the picture…" };
-  if (WAIT[run.status]) s += '<p class="status"><span class="spin"></span>Step ' + (run.steps.length + 1) + ": " + WAIT[run.status] + "</p>";
+  if (WAIT[run.status]) s += '<p class="status"><span class="spin"></span>Step ' + (run.steps.length + 1) + ": " + gemmaWait(WAIT[run.status]) + "</p>";
   if (run.error) s += '<div class="banner bad"><b>' + ({ painter: "The picture maker could not make a picture.", looker: "The Looker could not be reached." }[run.errorWho] || "The AI could not be reached.") + "</b> " + esc(run.error) + "</div>";
   if (over && busy !== "bench") {
     const notes = HK.runNotes(run, h);
@@ -3569,7 +3610,7 @@ function renderGuide() {
     const i = guide.talk.indexOf(t);
     s += '<div class="gitem"><div class="gq">🙋 ' + esc(t.q) + "</div>";
     if (t.error) s += '<p class="ga err">' + esc(t.error) + "</p>";
-    else if (t.text == null) s += '<p class="ga status"><span class="spin"></span>The guide is reading its page (' + t.page.words.toLocaleString("en-US") + " words)…</p>";
+    else if (t.text == null) s += '<p class="ga status"><span class="spin"></span>' + gemmaWait("The guide is reading its page (" + t.page.words.toLocaleString("en-US") + " words)…") + "</p>";
     else s += '<div class="ga">' + (HK.guideMarkdown(t.text) || "<p><i>The guide sent back no words.</i></p>") + "</div>";
     const more = [];
     if (t.point) more.push('<button class="linky" data-act="g-point" data-tip="g-point" data-part="' + esc(t.point) + '">👉 Show me again</button>');
@@ -3892,7 +3933,16 @@ function openHarnessText(text, how) {
   const L = HK.levelById(got.level);
   useHarness(got.harness, got.from === "book" ? "The harness that saved " + (L.world === "poem" ? "poem" : "book") + " was made with" : how === "paste" ? "The pasted harness" : "The harness from the file", got.level);
 }
-let nanoState = "", gemmaState = "";
+let nanoState = "", gemmaState = "", gemmaHave = "";
+// Says beside the Gemma choice which sizes are downloaded, and beside "Which Gemma" whether the chosen one is.
+async function gemmaMarks() {
+  const all = Object.values(HK.GEMMAS), was = await Promise.all(all.map(HK.gemmaStatus)), now = was[all.indexOf(HK.gemmaOf(app.settings))];
+  const none = "(Not in this browser: it needs WebGPU.)", got = all.filter((g, i) => was[i] === "available").map(g => g.id);
+  gemmaHave = now === "none" ? none : got.length ? "(Downloaded: " + got.join(" and ") + ".)" : "(Not downloaded yet.)";
+  gemmaState = now === "none" ? none : now === "available" ? "(Downloaded.)" : "(Not downloaded yet: press the Test button below.)";
+  document.querySelectorAll(".gemmahave").forEach(e => { e.textContent = gemmaHave; });
+  document.querySelectorAll(".gemmastate").forEach(e => { e.textContent = gemmaState; });
+}
 function tipsSetting() {
   return '<label class="conn" style="margin-top:16px"><input type="checkbox" data-set="tips"' + (app.settings.tips === false ? "" : " checked") + "> Explain each part of the screen when it is pointed at (or pressed and held on a touch screen).</label>";
 }
@@ -3912,7 +3962,7 @@ function showSettings(note) {
   s += "<p>Which AI model should run the harness?</p>";
   const B = HK.builtIn();
   s += row("nano", B.model, "built into " + B.browser + ". Free, and nothing leaves this computer. <span id=\"nano\">" + esc(nanoState) + "</span>") + '<p class="hint" id="nanosetup" style="display:none;margin-left:24px">' + esc(B.setup) + "</p>";
-  s += row("gemma", G4.name, "Google's small open model, run by this page on the graphics card. Free, and nothing leaves this computer. The first time, the page downloads it (" + G4GB + ") and keeps it in this browser. <span class=\"gemmastate\">" + esc(gemmaState) + "</span>");
+  s += row("gemma", "Gemma 4", "Google's small open model, in two sizes, run by this page on the graphics card. Free, and nothing leaves this computer. The first time, the page downloads it (" + Object.values(HK.GEMMAS).map(g => (g.size / 1e9).toFixed(1)).join(" or ") + " GB) and keeps it in this browser. <span class=\"gemmahave\">" + esc(gemmaHave) + "</span>");
   s += row("anthropic", "Claude", "with your Anthropic API key.");
   s += row("gemini", "Gemini", "with your Google API key.");
   s += row("openai", "OpenAI", "with your OpenAI API key.");
@@ -3921,14 +3971,14 @@ function showSettings(note) {
     s += '<div class="field"><label for="mkey">API key</label><input type="password" id="mkey" data-set="key" data-prov="' + c + '" value="' + esc(keys[c] || "") + '" autocomplete="off" spellcheck="false"></div>';
     s += '<p class="hint">The key goes from this page straight to the model\'s maker and nowhere else. Any model name can be typed. The starter book makes 12 to 20 calls, and the bench three times that.</p>';
   }
-  if (c === "gemma") s += gemmaPick();
+  if (c === "gemma") s += gemmaPick() + '<p class="hint gemmastate">' + esc(gemmaState) + "</p>";
   if (c) s += '<div class="controls"><button data-act="test">Test the connection</button><span id="testout" class="status" style="margin:0"></span></div>';
 
-  const pm = st.pictures.maker, pp = HK.pictureSetup(st).provider, NAMES = { anthropic: "Claude", gemini: "Gemini", openai: "OpenAI", gemma: G4.name }, prow = (id, title, about) => '<label class="conn"><input type="radio" name="maker" data-set="maker" value="' + id + '"' + (pm === id ? " checked" : "") + "> <b>" + title + "</b> " + about + "</label>";
+  const pm = st.pictures.maker, pp = HK.pictureSetup(st).provider, NAMES = { anthropic: "Claude", gemini: "Gemini", openai: "OpenAI", gemma: "Gemma 4" }, prow = (id, title, about) => '<label class="conn"><input type="radio" name="maker" data-set="maker" value="' + id + '"' + (pm === id ? " checked" : "") + "> <b>" + title + "</b> " + about + "</label>";
   s += '<p style="margin-top:18px">Who draws the pictures?</p>';
   if (SCRIPTED_PICS) s += '<p class="banner">This page was opened with the tests\' stand-in for a picture maker, so no real pictures are made.</p>';
   s += prow("sketcher", "The Sketcher", "built in. Free, simple shapes, and it can show what it made up.");
-  s += prow("svg", "An AI that draws", "each picture in SVG, from the words alone. With your Claude, Gemini or OpenAI key, or free with " + esc(G4.name) + " on this computer.");
+  s += prow("svg", "An AI that draws", "each picture in SVG, from the words alone. With your Claude, Gemini or OpenAI key, or free with Gemma 4 on this computer.");
   s += prow("gemini", "Gemini", "paints real pictures, with your Google API key.");
   s += prow("openai", "OpenAI", "paints real pictures, with your OpenAI API key.");
   if (pp) {
@@ -3942,7 +3992,7 @@ function showSettings(note) {
   } else if (pp) {
     s += '<div class="field"><label for="pmodel">' + (pm === "svg" ? "Drawing model" : "Picture model") + '</label><input type="text" id="pmodel" data-set="pmodel" value="' + esc((pm === "svg" ? st.pictures.svgModels : st.pictures.models)[pp] || "") + '" spellcheck="false" autocomplete="off"></div>';
     const gl = st.pictures.lookBy === "gemma";
-    s += '<div class="field"><label for="lookby">Who looks</label><select id="lookby" data-set="lookby" data-tip="lookby"><option value=""' + (gl ? "" : " selected") + ">" + NAMES[pp] + "'s looking model</option><option value=\"gemma\"" + (gl ? " selected" : "") + ">" + esc(G4.name) + ": free, on this computer</option></select></div>";
+    s += '<div class="field"><label for="lookby">Who looks</label><select id="lookby" data-set="lookby" data-tip="lookby"><option value=""' + (gl ? "" : " selected") + ">" + NAMES[pp] + "'s looking model</option><option value=\"gemma\"" + (gl ? " selected" : "") + ">Gemma 4: free, on this computer</option></select></div>";
     if (gl && c !== "gemma") s += gemmaPick();
     if (gl) s += '<p class="hint">' + esc(G4.name) + " looks at each picture on this computer's graphics card, so looking costs nothing. It needs WebGPU, and the first time it downloads " + G4GB + " (the same download as choosing it as the AI model above). <span class=\"gemmastate\">" + esc(gemmaState) + "</span></p>";
     else s += '<div class="field"><label for="lmodel">Looking model</label><input type="text" id="lmodel" data-set="lmodel" value="' + esc(st.pictures.lookers[pp] || "") + '" spellcheck="false" autocomplete="off"></div>';
@@ -3977,10 +4027,7 @@ function showSettings(note) {
     const el = $("#nano"); if (el) el.textContent = nanoState;
     const how = $("#nanosetup"); if (how) how.style.display = v === "available" ? "none" : "";
   });
-  HK.gemmaStatus(G4).then(v => {
-    gemmaState = v === "available" ? "(Downloaded.)" : v === "none" ? "(Not in this browser: it needs WebGPU.)" : "(Not downloaded yet: press Test the connection.)";
-    document.querySelectorAll(".gemmastate").forEach(e => { e.textContent = gemmaState; });
-  });
+  gemmaMarks();
 }
 async function testConnection() {
   const out = $("#testout");
@@ -3991,7 +4038,7 @@ async function testConnection() {
       const g = HK.gemmaOf(settings());
       await HK.gemmaPrepare(g, f => { out.textContent = "Downloading " + g.name + ": " + Math.round(f * 100) + "% of " + HK.gemmaGB(g); });
       out.innerHTML = '<span class="spin"></span>Starting ' + esc(g.name) + " on the graphics card (about 20 seconds)…";
-      gemmaState = "(Downloaded.)"; document.querySelectorAll(".gemmastate").forEach(e => { e.textContent = gemmaState; });
+      gemmaMarks();
     }
     const r = await HK.makeModel(settings(), keys)("Reply with the one word READY.", {});
     out.textContent = "It answered: “" + r.text.slice(0, 60) + "”";
@@ -4005,7 +4052,7 @@ async function testPictures() {
     if (HK.pictureSetup(settings()).lookBy === "gemma") {   // Gemma looks: download it first, with progress, so the look itself is quick
       const g = HK.gemmaOf(settings());
       await HK.gemmaPrepare(g, f => { out.textContent = "Downloading " + g.name + " to look: " + Math.round(f * 100) + "% of " + HK.gemmaGB(g); });
-      gemmaState = "(Downloaded.)"; document.querySelectorAll(".gemmastate").forEach(e => { e.textContent = gemmaState; });
+      gemmaMarks();
       out.innerHTML = '<span class="spin"></span>Asking for a picture of: ' + esc(words);
     }
     const pic = await d.painter(words, {});
