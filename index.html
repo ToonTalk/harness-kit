@@ -3121,7 +3121,7 @@ function renderRun() {
     (run.steps.length ? " Step " + run.steps.length + " of at most " + h.loop.maxSteps + ". The AI has read " + run.wordsRead.toLocaleString("en-US") + " words." : "") + "</p></section>";
   if (!run.steps.length && !busy && !run.error) s += '<p class="empty">Press ▶ Run to watch the AI ' + (run.world === "poem" ? "write the poem" : "make the book") + '.<br>Each step, it reads its page and uses ' + (h.loop.everyTool ? "one tool or several" : "one tool") + '.</p>';
   s += '<ol class="steps">' + run.steps.map(stepHTML).join("") + "</ol>";
-  const WAIT = { thinking: "the AI is reading its page…", painting: "the picture maker is making the picture…", looking: "the Looker is looking at the picture…" };
+  const WAIT = { thinking: (settings().connection === "gemma" ? HK.modelLabel(settings()) : "the AI") + " is reading its page…", painting: "the picture maker is making the picture…", looking: "the Looker is looking at the picture…" };
   if (WAIT[run.status]) s += '<p class="status"><span class="spin"></span>Step ' + (run.steps.length + 1) + ": " + gemmaWait(WAIT[run.status]) + "</p>";
   if (run.error) s += '<div class="banner bad"><b>' + ({ painter: "The picture maker could not make a picture.", looker: "The Looker could not be reached." }[run.errorWho] || "The AI could not be reached.") + "</b> " + esc(run.error) + "</div>";
   if (over && busy !== "bench") {
@@ -3468,9 +3468,38 @@ async function lookAgain() {
   busy = ""; abort = null;
   renderHarness(); renderLive();
 }
-async function go(mode) {
+// A run with a Gemma that is not in this browser yet would begin with a long download, perhaps of the size the learner
+// did not mean to use. So it asks first, and offers the other size when that one is already here.
+let gemmaNext = null, gemmaAsking = false;
+const usesGemma = () => settings().connection === "gemma" || pics().lookBy === "gemma";
+async function gemmaMissing(next) {
+  if (HK.gemmaDoing()) return false;   // it is already on its way
+  const g = HK.gemmaOf(settings()), other = Object.values(HK.GEMMAS).find(x => x !== g);
+  if (await HK.gemmaStatus(g) !== "downloadable") return false;
+  const here = await HK.gemmaStatus(other) === "available";
+  gemmaNext = next;
+  show("<h2>" + esc(g.name) + " is not downloaded yet</h2><p>Settings says to use <b>" + esc(g.name) + "</b>. It is not in this browser, so it must be downloaded first: " + HK.gemmaGB(g) + ", only once. That can take several minutes.</p>" +
+    (here ? "<p><b>" + esc(other.name) + "</b> is already here.</p>" : "") +
+    '<div class="controls">' + (here ? '<button class="primary" data-act="gemma-other">Use ' + esc(other.name) + "</button>" : "") +
+    "<button" + (here ? "" : ' class="primary"') + ' data-act="gemma-get">Download ' + esc(g.name) + '</button><button data-act="close">Not now</button></div>');
+  return true;
+}
+// True when a run must wait for the learner's answer. A model that is not Gemma never waits here.
+async function gemmaHolds(next) {
+  if (gemmaAsking) return true;
+  gemmaAsking = true;
+  try { return await gemmaMissing(next); } finally { gemmaAsking = false; }
+}
+function gemmaAnswer(other) {
+  const next = gemmaNext;
+  gemmaNext = null; dlg.close();
+  if (other) { app.settings.gemma = Object.values(HK.GEMMAS).find(x => x !== HK.gemmaOf(settings())).id; save(); renderRun(); }
+  if (next) next();
+}
+async function go(mode, asked) {
   if (busy) return;
   if (!connected()) return showSettings("Choose an AI model first.");
+  if (!asked && usesGemma() && (await gemmaHolds(() => go(mode, true)) || busy)) return;
   if (run.status === "done" || run.status === "out") { run = freshRun(); open.read = {}; open.raw = {}; open.chg = {}; }
   busy = mode; abort = new AbortController();
   renderHarness();
@@ -3487,9 +3516,10 @@ async function go(mode) {
   busy = ""; abort = null;
   renderHarness(); renderLive();
 }
-async function bench() {
+async function bench(asked) {
   if (busy) return;
   if (!connected()) return showSettings("Choose an AI model first.");
+  if (!asked && usesGemma() && (await gemmaHolds(() => bench(true)) || busy)) return;
   const h = JSON.parse(JSON.stringify(harness())), L = level(), N = BENCH_RUNS, kept = keptDice(L);
   busy = "bench"; abort = new AbortController();
   const d = deps(abort.signal), results = [], P = pics();
@@ -4041,7 +4071,7 @@ async function testConnection() {
       gemmaMarks();
     }
     const r = await HK.makeModel(settings(), keys)("Reply with the one word READY.", {});
-    out.textContent = "It answered: “" + r.text.slice(0, 60) + "”";
+    out.textContent = HK.modelLabel(settings()) + " answered: “" + r.text.slice(0, 60) + "”";
   } catch (e) { out.textContent = e.message || String(e); }
 }
 
@@ -4102,6 +4132,7 @@ document.addEventListener("click", e => {
   else if (act === "guide") showGuide();
   else if (act === "settings") showSettings();
   else if (act === "test") testConnection();
+  else if (act === "gemma-get" || act === "gemma-other") gemmaAnswer(act === "gemma-other");
   else if (act === "ptest") testPictures();
   else if (act === "look-again") lookAgain();
   else if (act === "close") dlg.close();

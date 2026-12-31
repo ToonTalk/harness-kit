@@ -702,6 +702,10 @@ graphics card" (`gemmaSay`, `gemmaDoing`, `gemmaWatch`). Stop ends the wait and 
 share one download. The Settings row is just "Gemma 4", names both sizes' downloads and says which are here;
 "Which Gemma" appears when it is chosen.
 
+And after Ken ran E2B believing it was E4B: Run, Step and the bench ask first when the chosen size is not downloaded
+(`gemmaMissing`): use the other size if that one is here, download this one, or not now. The test's answer names the
+model ("Gemma 4 E4B answered: READY"), and so does a run's waiting line ("Gemma 4 E4B is reading its page…").
+
 ## Version 0.7: seeing what changed, fair comparisons, and harnesses as files (14 December 2026)
 
 From a review by GPT 6.3 Astra (Ken: "Go ahead with your 0.7 plan"). The review's strongest point: the kit's

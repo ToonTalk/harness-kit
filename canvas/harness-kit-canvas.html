@@ -3062,7 +3062,7 @@ function renderRun() {
     (run.steps.length ? " Step " + run.steps.length + " of at most " + h.loop.maxSteps + ". The AI has read " + run.wordsRead.toLocaleString("en-US") + " words." : "") + "</p></section>";
   if (!run.steps.length && !busy && !run.error) s += '<p class="empty">Press ▶ Run to watch the AI ' + (run.world === "poem" ? "write the poem" : "make the book") + '.<br>Each step, it reads its page and uses ' + (h.loop.everyTool ? "one tool or several" : "one tool") + '.</p>';
   s += '<ol class="steps">' + run.steps.map(stepHTML).join("") + "</ol>";
-  const WAIT = { thinking: "the AI is reading its page…", painting: "the picture maker is making the picture…", looking: "the Looker is looking at the picture…" };
+  const WAIT = { thinking: (settings().connection === "gemma" ? HK.modelLabel(settings()) : "the AI") + " is reading its page…", painting: "the picture maker is making the picture…", looking: "the Looker is looking at the picture…" };
   if (WAIT[run.status]) s += '<p class="status"><span class="spin"></span>Step ' + (run.steps.length + 1) + ": " + gemmaWait(WAIT[run.status]) + "</p>";
   if (run.error) s += '<div class="banner bad"><b>' + ({ painter: "The picture maker could not make a picture.", looker: "The Looker could not be reached." }[run.errorWho] || "The AI could not be reached.") + "</b> " + esc(run.error) + "</div>";
   if (over && busy !== "bench") {
@@ -3408,9 +3408,38 @@ async function lookAgain() {
   busy = ""; abort = null;
   renderHarness(); renderLive();
 }
-async function go(mode) {
+// A run with a Gemma that is not in this browser yet would begin with a long download, perhaps of the size the learner
+// did not mean to use. So it asks first, and offers the other size when that one is already here.
+let gemmaNext = null, gemmaAsking = false;
+const usesGemma = () => settings().connection === "gemma" || pics().lookBy === "gemma";
+async function gemmaMissing(next) {
+  if (HK.gemmaDoing()) return false;   // it is already on its way
+  const g = HK.gemmaOf(settings()), other = Object.values(HK.GEMMAS).find(x => x !== g);
+  if (await HK.gemmaStatus(g) !== "downloadable") return false;
+  const here = await HK.gemmaStatus(other) === "available";
+  gemmaNext = next;
+  show("<h2>" + esc(g.name) + " is not downloaded yet</h2><p>Settings says to use <b>" + esc(g.name) + "</b>. It is not in this browser, so it must be downloaded first: " + HK.gemmaGB(g) + ", only once. That can take several minutes.</p>" +
+    (here ? "<p><b>" + esc(other.name) + "</b> is already here.</p>" : "") +
+    '<div class="controls">' + (here ? '<button class="primary" data-act="gemma-other">Use ' + esc(other.name) + "</button>" : "") +
+    "<button" + (here ? "" : ' class="primary"') + ' data-act="gemma-get">Download ' + esc(g.name) + '</button><button data-act="close">Not now</button></div>');
+  return true;
+}
+// True when a run must wait for the learner's answer. A model that is not Gemma never waits here.
+async function gemmaHolds(next) {
+  if (gemmaAsking) return true;
+  gemmaAsking = true;
+  try { return await gemmaMissing(next); } finally { gemmaAsking = false; }
+}
+function gemmaAnswer(other) {
+  const next = gemmaNext;
+  gemmaNext = null; dlg.close();
+  if (other) { app.settings.gemma = Object.values(HK.GEMMAS).find(x => x !== HK.gemmaOf(settings())).id; save(); renderRun(); }
+  if (next) next();
+}
+async function go(mode, asked) {
   if (busy) return;
   if (!connected()) return showSettings("Choose an AI model first.");
+  if (!asked && usesGemma() && (await gemmaHolds(() => go(mode, true)) || busy)) return;
   if (run.status === "done" || run.status === "out") { run = freshRun(); open.read = {}; open.raw = {}; open.chg = {}; }
   busy = mode; abort = new AbortController();
   renderHarness();
@@ -3427,9 +3456,10 @@ async function go(mode) {
   busy = ""; abort = null;
   renderHarness(); renderLive();
 }
-async function bench() {
+async function bench(asked) {
   if (busy) return;
   if (!connected()) return showSettings("Choose an AI model first.");
+  if (!asked && usesGemma() && (await gemmaHolds(() => bench(true)) || busy)) return;
   const h = JSON.parse(JSON.stringify(harness())), L = level(), N = BENCH_RUNS, kept = keptDice(L);
   busy = "bench"; abort = new AbortController();
   const d = deps(abort.signal), results = [], P = pics();
@@ -3987,7 +4017,7 @@ async function testConnection() {
       gemmaMarks();
     }
     const r = await HK.makeModel(settings(), keys)("Reply with the one word READY.", {});
-    out.textContent = "It answered: “" + r.text.slice(0, 60) + "”";
+    out.textContent = HK.modelLabel(settings()) + " answered: “" + r.text.slice(0, 60) + "”";
   } catch (e) { out.textContent = e.message || String(e); }
 }
 
@@ -4052,6 +4082,7 @@ document.addEventListener("click", e => {
   else if (act === "guide") showGuide();
   else if (act === "settings") showSettings();
   else if (act === "test") testConnection();
+  else if (act === "gemma-get" || act === "gemma-other") gemmaAnswer(act === "gemma-other");
   else if (act === "ptest") testPictures();
   else if (act === "look-again") lookAgain();
   else if (act === "close") dlg.close();
@@ -4116,7 +4147,7 @@ if (window.HK_WORDS_READY) window.HK_WORDS_READY.then(() => renderAll());
 renderAll();
 })();
 </script>
-<script type="text/plain" id="canvasOwnCode">WyI8IURPQ1RZUEUgaHRtbD5cbjxodG1sIGxhbmc9XCJlblwiPlxuPGhlYWQ+XG48bWV0YSBjaGFyc2V0PVwidXRmLThcIj5cbjxtZXRhIG5hbWU9XCJ2aWV3cG9ydFwiIGNvbnRlbnQ9XCJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MVwiPlxuPCEtLSBUZXN0IGNvcHkgb2YgSGFybmVzcyBLaXQgZm9yIEdlbWluaSBDYW52YXMsIGJ1aWx0IGZyb20gaW5kZXguaHRtbCBieSB0b29scy9idWlsZC1jYW52YXMubWpzLiBEbyBub3QgZWRpdCB0aGlzIGZpbGUuIC0tPlxuPHRpdGxlPkhhcm5lc3MgS2l0IChHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3RpdGxlPlxuPGxpbmsgcmVsPVwiaWNvblwiIGhyZWY9XCJkYXRhOmltYWdlL3N2Zyt4bWwsJTNDc3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDY0IDY0JyUzRSUzQ3JlY3QgeD0nMTQnIHk9JzgnIHdpZHRoPSczNicgaGVpZ2h0PSc0Nicgcng9JzUnIGZpbGw9JyUyM2ZmZjNjNCcgc3Ryb2tlPSclMjMyMjI2MmInIHN0cm9rZS13aWR0aD0nMycvJTNFJTNDcGF0aCBkPSdNMjIgMjBoMjBNMjIgMjhoMjBNMjIgMzZoMTInIHN0cm9rZT0nJTIzMjIyNjJiJyBzdHJva2Utd2lkdGg9JzMnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvJTNFJTNDcGF0aCBkPSdNNTAgNDBhMTQgMTQgMCAxIDEtNi0xMScgZmlsbD0nbm9uZScgc3Ryb2tlPSclMjMyZjZmZDAnIHN0cm9rZS13aWR0aD0nNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8lM0UlM0NwYXRoIGQ9J000NiAyMGwtMSAxMC05LTN6JyBmaWxsPSclMjMyZjZmZDAnLyUzRSUzQy9zdmclM0VcIj5cbjxzdHlsZT4iLFsic3R5bGUiLDEyNjcyLDE2ODk3MDExMzNdLCI8L3N0eWxlPlxuPC9oZWFkPlxuPGJvZHk+XG48aGVhZGVyPlxuICA8ZGl2IGNsYXNzPVwiYnJhbmRcIj5cbiAgICA8aDE+SGFybmVzcyBLaXQ8L2gxPlxuICAgIDxwPkJ1aWxkIHdoYXQgZ29lcyBhcm91bmQgYW4gQUk6IHdoYXQgaXQgcmVhZHMsIHdoYXQgaXQgY2FuIGRvLCBhbmQgd2hlbiBpdCBzdG9wcy4gPHNtYWxsPihHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3NtYWxsPjwvcD5cbiAgPC9kaXY+XG4gIDxidXR0b24gZGF0YS1hY3Q9XCJhaS1ndWlkZVwiIGRhdGEtdGlwPVwiYWktZ3VpZGVcIiBhcmlhLWV4cGFuZGVkPVwiZmFsc2VcIj7wn6etIFRvdXIgYW5kIHF1ZXN0aW9uczwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwiZ3VpZGVcIiBkYXRhLXRpcD1cImd1aWRlXCI+8J+TliBHdWlkZTwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwic2V0dGluZ3NcIiBkYXRhLXRpcD1cInNldHRpbmdzXCI+4pqZ77iPIFNldHRpbmdzPC9idXR0b24+XG48L2hlYWRlcj5cbjxuYXYgaWQ9XCJsZXZlbHNcIiBhcmlhLWxhYmVsPVwiTGV2ZWxzXCI+PC9uYXY+XG48cCBpZD1cImludHJvXCI+PC9wPlxuPG1haW4+XG4gIDxkaXYgaWQ9XCJoYXJuZXNzXCI+PC9kaXY+XG4gIDxkaXYgaWQ9XCJydW5jb2xcIj48L2Rpdj5cbiAgPGRpdiBpZD1cImJvb2tjb2xcIj48L2Rpdj5cbjwvbWFpbj5cbjxkaWFsb2cgaWQ9XCJkbGdcIj48L2RpYWxvZz5cblxuPHNjcmlwdD4iLFsic2NyaXB0IiwzOTc0ODIsMjc4ODIxNjg5M10sIjwvc2NyaXB0PlxuPHNjcmlwdCBpZD1cImhrLW1vZGVsXCI+IixbInNjcmlwdCIsMjAzNDU0LDkyNjg3MDg5N10sIjwvc2NyaXB0PlxuXG48c2NyaXB0IGlkPVwiaGstdWlcIj4iLFsic2NyaXB0IiwxNjk2MDQsMTg4MDM3NjU2N10sIjwvc2NyaXB0PlxuPHNjcmlwdCB0eXBlPVwidGV4dC9wbGFpblwiIGlkPVwiY2FudmFzT3duQ29kZVwiPiIsMCwiPC9zY3JpcHQ+XG48c2NyaXB0PiIsWyJzY3JpcHQiLDU3NzEsMjA1MzY2NjA0Ml0sIjwvc2NyaXB0PlxuPC9ib2R5PlxuPC9odG1sPlxuIl0=</script>
+<script type="text/plain" id="canvasOwnCode">WyI8IURPQ1RZUEUgaHRtbD5cbjxodG1sIGxhbmc9XCJlblwiPlxuPGhlYWQ+XG48bWV0YSBjaGFyc2V0PVwidXRmLThcIj5cbjxtZXRhIG5hbWU9XCJ2aWV3cG9ydFwiIGNvbnRlbnQ9XCJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MVwiPlxuPCEtLSBUZXN0IGNvcHkgb2YgSGFybmVzcyBLaXQgZm9yIEdlbWluaSBDYW52YXMsIGJ1aWx0IGZyb20gaW5kZXguaHRtbCBieSB0b29scy9idWlsZC1jYW52YXMubWpzLiBEbyBub3QgZWRpdCB0aGlzIGZpbGUuIC0tPlxuPHRpdGxlPkhhcm5lc3MgS2l0IChHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3RpdGxlPlxuPGxpbmsgcmVsPVwiaWNvblwiIGhyZWY9XCJkYXRhOmltYWdlL3N2Zyt4bWwsJTNDc3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDY0IDY0JyUzRSUzQ3JlY3QgeD0nMTQnIHk9JzgnIHdpZHRoPSczNicgaGVpZ2h0PSc0Nicgcng9JzUnIGZpbGw9JyUyM2ZmZjNjNCcgc3Ryb2tlPSclMjMyMjI2MmInIHN0cm9rZS13aWR0aD0nMycvJTNFJTNDcGF0aCBkPSdNMjIgMjBoMjBNMjIgMjhoMjBNMjIgMzZoMTInIHN0cm9rZT0nJTIzMjIyNjJiJyBzdHJva2Utd2lkdGg9JzMnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvJTNFJTNDcGF0aCBkPSdNNTAgNDBhMTQgMTQgMCAxIDEtNi0xMScgZmlsbD0nbm9uZScgc3Ryb2tlPSclMjMyZjZmZDAnIHN0cm9rZS13aWR0aD0nNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8lM0UlM0NwYXRoIGQ9J000NiAyMGwtMSAxMC05LTN6JyBmaWxsPSclMjMyZjZmZDAnLyUzRSUzQy9zdmclM0VcIj5cbjxzdHlsZT4iLFsic3R5bGUiLDEyNjcyLDE2ODk3MDExMzNdLCI8L3N0eWxlPlxuPC9oZWFkPlxuPGJvZHk+XG48aGVhZGVyPlxuICA8ZGl2IGNsYXNzPVwiYnJhbmRcIj5cbiAgICA8aDE+SGFybmVzcyBLaXQ8L2gxPlxuICAgIDxwPkJ1aWxkIHdoYXQgZ29lcyBhcm91bmQgYW4gQUk6IHdoYXQgaXQgcmVhZHMsIHdoYXQgaXQgY2FuIGRvLCBhbmQgd2hlbiBpdCBzdG9wcy4gPHNtYWxsPihHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3NtYWxsPjwvcD5cbiAgPC9kaXY+XG4gIDxidXR0b24gZGF0YS1hY3Q9XCJhaS1ndWlkZVwiIGRhdGEtdGlwPVwiYWktZ3VpZGVcIiBhcmlhLWV4cGFuZGVkPVwiZmFsc2VcIj7wn6etIFRvdXIgYW5kIHF1ZXN0aW9uczwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwiZ3VpZGVcIiBkYXRhLXRpcD1cImd1aWRlXCI+8J+TliBHdWlkZTwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwic2V0dGluZ3NcIiBkYXRhLXRpcD1cInNldHRpbmdzXCI+4pqZ77iPIFNldHRpbmdzPC9idXR0b24+XG48L2hlYWRlcj5cbjxuYXYgaWQ9XCJsZXZlbHNcIiBhcmlhLWxhYmVsPVwiTGV2ZWxzXCI+PC9uYXY+XG48cCBpZD1cImludHJvXCI+PC9wPlxuPG1haW4+XG4gIDxkaXYgaWQ9XCJoYXJuZXNzXCI+PC9kaXY+XG4gIDxkaXYgaWQ9XCJydW5jb2xcIj48L2Rpdj5cbiAgPGRpdiBpZD1cImJvb2tjb2xcIj48L2Rpdj5cbjwvbWFpbj5cbjxkaWFsb2cgaWQ9XCJkbGdcIj48L2RpYWxvZz5cblxuPHNjcmlwdD4iLFsic2NyaXB0IiwzOTc0ODIsMjc4ODIxNjg5M10sIjwvc2NyaXB0PlxuPHNjcmlwdCBpZD1cImhrLW1vZGVsXCI+IixbInNjcmlwdCIsMjAzNDU0LDkyNjg3MDg5N10sIjwvc2NyaXB0PlxuXG48c2NyaXB0IGlkPVwiaGstdWlcIj4iLFsic2NyaXB0IiwxNzE4MDEsNDI5MTUzNDQ3MV0sIjwvc2NyaXB0PlxuPHNjcmlwdCB0eXBlPVwidGV4dC9wbGFpblwiIGlkPVwiY2FudmFzT3duQ29kZVwiPiIsMCwiPC9zY3JpcHQ+XG48c2NyaXB0PiIsWyJzY3JpcHQiLDU3NzEsMjA1MzY2NjA0Ml0sIjwvc2NyaXB0PlxuPC9ib2R5PlxuPC9odG1sPlxuIl0=</script>
 <script>
 // A Canvas of your own: the page can hand over this whole file, for pasting into a Gemini Canvas's Code view.
 // The element above is a packed outline of the file; the long scripts and styles are read back from the page.
