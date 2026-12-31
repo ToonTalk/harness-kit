@@ -583,7 +583,9 @@ Aion with the switch (plans aionevery, aionevery2):
 - Through the screen in headless Edge (both switches on, Run): done in 6 steps, every step "Used 3 tools from
   one reply", the done check refusing each early DONE.
 
-## Gemma 4 E2B, run by the page (connection "gemma")
+## Gemma 4, run by the page (connection "gemma")
+
+Two sizes since 31 December 2026: E2B (below) and E4B (see "The bigger size", after the drawer).
 
 Added 6 December 2026 (Ken: "try it here"). Google's open model (Apache 2.0), run in the page with LiteRT-LM's
 web library (`@litert-lm/core`, pinned to 0.20.1, imported from jsDelivr; "early preview") on WebGPU.
@@ -651,6 +653,47 @@ harness drew 2 pictures and ran out of its 20 steps, as Gemma always does there;
 DONE check made all six pages and pictures in 6 steps (about 2.5 minutes), and the Inspector failed the
 hero: the Looker saw no fox in 5 of the 6 drawings (a bear in one), and a brown fox in the other. The words
 and the harness were fine; the drawing is the weak part, which the Looker reports honestly.
+
+### The bigger size, Gemma 4 E4B (`settings.gemma = "E4B"`, Ken: "Try E4B", 31 December 2026)
+
+E4B was put off, not decided against, when E2B was added. `GEMMAS` holds both sizes (id, name, bytes, address);
+`GEMMA` keeps what they share (library, cache name, 8192 tokens). `gemmaOf(settings)` gives the size in use, E2B
+unless E4B is chosen. One setting covers every job (the AI, the drawer, the Looker), so only one is on the
+graphics card: `loadGemma` lets the other size finish its calls, deletes its engine, then starts the new one.
+Settings shows "Which Gemma" (`gemmaPick`) only when Gemma has a job. Both files can be in the browser's cache.
+- File: `gemma-4-E4B-it-gpu.litertlm` from `litert-community/gemma-4-E4B-it-litert-lm` (3,357,796,980 bytes, not
+  gated, Apache 2.0), same library, same backends, with vision.
+- The bench: `GEMMA_FILE=gemma-4-E4B-it-gpu.litertlm HK_MODEL=gemma node tools/nano.mjs <out> <plan>`. New for this:
+  `HK_SEED` (the same rolls for every harness and model), `HK_RUNS`, `HK_ONLY` and `HK_KEEP`.
+
+Tried 31 December 2026, headless Chrome on Ken's RTX A4000 (16 GB), which runs hot (87 to 95 °C) and may have been
+slowed by it. Few runs, so small differences mean little:
+
+| | E2B | E4B |
+|---|---|---|
+| Added to the card's memory | about 1.8 GB | about 3.5 GB |
+| Start in a fresh profile / from the cache | 36 to 44 s / not timed | 43 s / 10 to 12 s |
+| A look (12 Sketcher drawings) | about 1 s | about 1.7 s |
+| Kind right, of 16 animals | 14 | 15 |
+| Worn thing right, of those seen | 7 of 12 | 8 of 13 |
+| Every tool + done check, no notebook: finished / hero right | 4 of 4 / 0 | 4 of 4 / 0 |
+| The same with the notebook: finished / hero right | 4 of 4 / 4 | 4 of 4 / 3 |
+| A book with the notebook | 9 to 11 s | 18 to 20 s |
+| Starter harness, one tool a step | runs out (6 December) | finished 2 of 2 in 12 steps, hero wrong |
+
+- The E4B hero that failed: step 2 wrote a second NOTE ("The fox is orange and wears a red scarf") over a right one,
+  and the rest of the book followed it. In an earlier run with other dice it gave the fox a backpack on page 5.
+- Notebook with one tool a step: finished 2 of 2, hero wrong in both, because it never wrote the NOTE the job asks for.
+- Poem Level 1 (6 runs, plans P1, P2, P5): no poem right. It does rewrite lines after listening, but twice ran out of
+  its 30 steps. With the counts on every page (a stand-in, not a kit option; 2 runs) 3 and 5 lines of 6 were right.
+- Drawing (six descriptions): every answer was a whole SVG, in 13 to 37 s with the look. No animal reads as itself.
+  E2B drew five of the same six; the other would not open as a picture.
+- Switching in one visit: E4B asked for while E2B was answering waited for it, then answered in 11.5 s; the card's
+  memory went 4.2, 5.9, then 4.5 GB after going back to E2B.
+- Not tried: Edge, a card with less memory, the real 3.4 GB download inside the page (the bench serves the file from
+  this computer), and E4B looking at real painted pictures.
+
+E2B stays the one chosen at first: smaller, quicker, and at least as faithful to its notes.
 
 ## Version 0.7: seeing what changed, fair comparisons, and harnesses as files (14 December 2026)
 
@@ -738,8 +781,8 @@ choosing a file through the browser's own chooser, and any of it with a real AI.
 
 ## Models
 
-Gemini Nano built into Chrome (free, nothing leaves the computer), Gemma 4 E2B run by the page (free, nothing
-leaves the computer, a 2.3 GB download the first time), or a grown-up's key for Claude, Gemini or OpenAI,
+Gemini Nano built into Chrome (free, nothing leaves the computer), Gemma 4 run by the page (free, nothing
+leaves the computer, a 2.3 GB download the first time, or 3.4 GB for the bigger E4B), or a grown-up's key for Claude, Gemini or OpenAI,
 typed in Settings and kept only in that browser. Any model name can be typed.
 
 Pictures: the Sketcher (built in); an AI that draws in SVG (`claude-sonnet-5-5`, `gemini-4-hydrogen` or

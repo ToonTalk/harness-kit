@@ -529,11 +529,17 @@ function bookOf(level, descs) {
   eq(HK.puppetPlan(["A red cat sleeps"]).color, "red", "puppet: a color word colors it");
 }
 
-// ---------------- Gemma 4 E2B, run by the page (no WebGPU here, so it says so instead of trying)
+// ---------------- Gemma 4 (E2B and E4B), run by the page (no WebGPU here, so it says so instead of trying)
 {
   eq(HK.modelLabel({ connection: "gemma" }), "Gemma 4 E2B", "gemma: the label names the model");
-  ok(/gemma-4-E2B-it-gpu\.litertlm$/.test(HK.GEMMA.url) && HK.GEMMA.size > 2e9 && /@litert-lm\/core@\d+\.\d+\.\d+\//.test(HK.GEMMA.lib), "gemma: the web model file and a pinned library");
-  eq(await HK.gemmaStatus(), "none", "gemma: with no WebGPU its status is none");
+  ok(Object.values(HK.GEMMAS).every(g => g.url.endsWith("gemma-4-" + g.id + "-it-gpu.litertlm") && g.name === "Gemma 4 " + g.id && g.size > 2e9) && /@litert-lm\/core@\d+\.\d+\.\d+\//.test(HK.GEMMA.lib), "gemma: the web model files and a pinned library");
+  eq(await HK.gemmaStatus(HK.GEMMAS.E2B), "none", "gemma: with no WebGPU its status is none");
+  const big = { connection: "gemma", gemma: "E4B", pictures: { maker: "svg" } }, bigPics = HK.pictureSetup(big);
+  eq(HK.modelLabel(big), "Gemma 4 E4B", "gemma: the bigger size is named when chosen");
+  ok(bigPics.model === "Gemma 4 E4B" && bigPics.looker === "Gemma 4 E4B", "gemma: one size does every job: the AI, the drawer and the Looker");
+  eq(HK.pictureSetup({ connection: "anthropic", gemma: "E4B", pictures: { maker: "gemini", lookBy: "gemma" } }).looker, "Gemma 4 E4B", "gemma: the bigger size can be the Looker alone");
+  eq(HK.gemmaOf({ gemma: "E99B" }).id + HK.gemmaOf({}).id + HK.gemmaOf(null).id, "E2BE2BE2B", "gemma: an old or odd setting means E2B");
+  eq(HK.gemmaGB(HK.GEMMAS.E2B) + ", " + HK.gemmaGB(HK.GEMMAS.E4B), "2.3 GB, 3.4 GB", "gemma: the download sizes");
   let e = null;
   try { await HK.makeModel({ connection: "gemma" }, {})("p"); } catch (x) { e = x; }
   ok(e && e.kind === "config" && /WebGPU/.test(e.message), "gemma: with no WebGPU a call says it needs WebGPU: " + (e && e.message));

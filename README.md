@@ -43,8 +43,8 @@ An AI to run the harness, chosen in Settings:
 
 - **The model built into the browser**: Gemini Nano in Chrome, or Aion Instruct in Edge. Free,
   and nothing leaves the computer. It needs a desktop computer with room for the model.
-- **Gemma 4 E2B, run by the page** on WebGPU. Free, nothing leaves the computer, and a 2.3 GB
-  download the first time.
+- **Gemma 4, run by the page** on WebGPU, in two sizes: E2B (a 2.3 GB download the first time) or
+  the bigger E4B (3.4 GB). Free, and nothing leaves the computer.
 - **Claude, Gemini or ChatGPT with a key**, typed in Settings and kept only in that browser.
 
 Pictures come from the built-in Sketcher, from an AI that draws in SVG, or from a picture

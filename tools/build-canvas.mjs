@@ -60,7 +60,7 @@ before("no-key call", "// ---- Reading aloud. Gemini's voice can be told how to 
 // storage only this one embedded copy can use is not worth it (Ken, 6 December 2026). The full edition keeps it.
 swap("keyed makers", 'const KEYED = ["anthropic", "gemini", "openai", "here", "gemma"];', 'const KEYED = ["anthropic", "gemini", "openai", "here", "canvas"];');
 swap("no Gemma looker", 'const lookBy = p.lookBy === "gemma" || provider === "gemma" ? "gemma" : "";', 'const lookBy = "";   // the Canvas copy has no Gemma');
-swap("text calls", "here: callHere, gemma: (text, cfg, signal) => callGemma(text, signal) };", "here: callHere, gemma: (text, cfg, signal) => callGemma(text, signal), canvas: callCanvas };");
+swap("text calls", "here: callHere, gemma: (text, cfg, signal) => callGemma(cfg.gemma, text, signal) };", "here: callHere, gemma: (text, cfg, signal) => callGemma(cfg.gemma, text, signal), canvas: callCanvas };");
 before("no-key looker", '      if (s.provider === "here") return await callHere(LOOK_QUESTION, cfg, o && o.signal, image);', '      if (s.provider === "canvas") return await callCanvas(LOOK_QUESTION, cfg, o && o.signal, image);\n');
 before("no-key model", '  if (c === "here") return (t, o) => callHere(', '  if (c === "canvas") return (t, o) => callCanvas(t, {}, o && o.signal);\n');
 before("no-key label", '  if (c === "scripted") return "scripted (tests only)";', '  if (c === "canvas") return "Gemini, no key" + (CANVAS.model ? " (" + CANVAS.model + ")" : "");\n');
@@ -103,7 +103,7 @@ swap("voice words", 's += vrow("gemini", "Gemini\'s voice", "with your Google AP
 swap("voice cost", "Each reading is one call and costs a little.", "Each reading is one call: with no key here in Gemini Canvas it is on your own Google account, with no bill; with a key it costs a little.");
 swap("tour voice needs no key", '  if (!keys.gemini) return done("Gemini\'s voice needs a Google API key. A grown-up can add one in Settings.");\n', "");
 swap("voice needs no key", '  if (!keys.gemini) { readNote = "Gemini\'s voice needs a Google API key. A grown-up can add one in Settings."; if (!test) renderBook(); return; }\n', "");
-swap("drawer names", 'NAMES = { anthropic: "Claude", gemini: "Gemini", openai: "OpenAI", gemma: HK.GEMMA.name }', 'NAMES = { canvas: "Gemini, no key", anthropic: "Claude", gemini: "Gemini", openai: "OpenAI" }');
+swap("drawer names", 'NAMES = { anthropic: "Claude", gemini: "Gemini", openai: "OpenAI", gemma: G4.name }', 'NAMES = { canvas: "Gemini, no key", anthropic: "Claude", gemini: "Gemini", openai: "OpenAI" }');
 swap("drawer choice", '["anthropic", "gemini", "openai", "gemma"].map(x => \'<option value="\' + x + \'"\' + (x === pp', '["canvas", "anthropic", "gemini", "openai"].map(x => \'<option value="\' + x + \'"\' + (x === pp');
 swap("no Gemma row", grab("Gemma row", /  s \+= row\("gemma", [^\n]*\n/g)[0], "");
 swap("no Gemma looking", '    const gl = st.pictures.lookBy === "gemma";\n', "    const gl = false;\n");
@@ -115,7 +115,7 @@ before("no-key painting note", "    s += '<p class=\"hint\">The looking model is
   "    if (pp === \"gemini\" && pm !== \"svg\") s += '<p class=\"hint\"><b>Here in Gemini Canvas,</b> ' + HK.CANVAS_KEYLESS.paint.join(\" and \") + ' paint with no key, on your own Google account, with no bill. With no key, a picture model Canvas does not offer is tried and then one that it does.</p>';\n");
 // Settings marks the Google key field as not needed when every Gemini model in use works here with no key.
 swap("keyless marks", "  show(s);\n  HK.nanoStatus().then(v => {", "  show(s);\n  markKeyless();\n  HK.nanoStatus().then(v => {");
-swap("drawer words", '"each picture in SVG, from the words alone. With your Claude, Gemini or OpenAI key, or free with " + esc(HK.GEMMA.name) + " on this computer."', '"each picture in SVG, from the words alone. Gemini with no key, or with your Claude, Gemini or OpenAI key."');
+swap("drawer words", '"each picture in SVG, from the words alone. With your Claude, Gemini or OpenAI key, or free with " + esc(G4.name) + " on this computer."', '"each picture in SVG, from the words alone. Gemini with no key, or with your Claude, Gemini or OpenAI key."');
 before("actions", '  else if (act === "guide") showGuide();', '  else if (act === "own-tab") openOwnTab();\n  else if (act === "own-canvas") { if (dlg.open) dlg.close(); HK.offerOwnCanvas(); }\n  else if (act === "frame-check") frameCheck();\n' +
   '  else if (act === "frame-copy") { const t = $("#framereport"); t.focus(); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; } $("#framecopied").textContent = ok ? "Copied." : "Could not copy here. The text is selected: press Ctrl+C."; }\n');
 swap("edition", 'edition: HERE ? "claude.ai" : "full"', 'edition: POPPED ? "Gemini Canvas test copy, in its own tab" : "Gemini Canvas test copy"');
