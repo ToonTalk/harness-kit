@@ -1861,11 +1861,13 @@ const gemmaGB = g => (g.size / 1e9).toFixed(1) + " GB";
 let gemmaNow = null;      // the size on the graphics card: { id, engine (a promise), calls (settles when its calls are over) }
 const gemmaBlobs = {};    // with no Cache Storage, the downloaded files by size, for this visit
 const gemmaCache = () => (G.caches && typeof G.caches.open === "function" ? G.caches.open(GEMMA.cache) : null);
+// A download any app on the same site made will do (Agent Kit, ToonTalk 3D and Ant Colony Lab use the same files from the
+// same address): caches.match looks in every store the site has.
+const gemmaFind = async g => { try { return (G.caches && await G.caches.match(g.url)) || null; } catch (e) { return null; } };
 async function gemmaStatus(g) {
   if (!G.navigator || !G.navigator.gpu) return "none";
   if ((gemmaNow && gemmaNow.id === g.id && gemmaNow.ready) || gemmaBlobs[g.id]) return "available";
-  try { const c = await gemmaCache(); const r = c && await c.match(g.url); return r ? "available" : "downloadable"; }
-  catch (e) { return "downloadable"; }
+  return (await gemmaFind(g)) ? "available" : "downloadable";
 }
 // What Gemma is busy with before it can answer (downloading, starting), so the screen can say so during a run.
 let gemmaSaid = "", gemmaTell = null;
@@ -1885,8 +1887,8 @@ const gemmaGets = {};
 async function gemmaPrepare(g, onProgress, signal) {
   if (!G.navigator || !G.navigator.gpu) throw fail("This browser cannot run Gemma here: it needs WebGPU, which desktop Chrome and Edge have.", "config");
   if (gemmaBlobs[g.id]) return;
+  if (await gemmaFind(g)) return;
   const cache = await Promise.resolve(gemmaCache()).catch(() => null);
-  if (cache && await cache.match(g.url)) return;
   let get = gemmaGets[g.id];
   if (!get) {
     get = gemmaGets[g.id] = { ctl: new AbortController(), tells: [], wants: 0 };
@@ -1930,7 +1932,7 @@ function loadGemma(g, signal) {
     gemmaSay(g.name + " is starting on the graphics card (about 20 seconds)…");
     const L = await import(GEMMA.lib);
     let model = gemmaBlobs[g.id];
-    if (!model) { const cache = await gemmaCache(); model = await (await cache.match(g.url)).blob(); }
+    if (!model) model = await (await gemmaFind(g)).blob();
     // With eyes: the vision part is on, for one picture a conversation (each look is a new conversation).
     const engine = await L.Engine.create({ model, backend: L.Backend.GPU_ARTISAN, mainExecutorSettings: { maxNumTokens: GEMMA.maxTokens, maxNumImages: 1 }, visionBackend: L.Backend.GPU });
     now.ready = true;
@@ -4147,7 +4149,7 @@ if (window.HK_WORDS_READY) window.HK_WORDS_READY.then(() => renderAll());
 renderAll();
 })();
 </script>
-<script type="text/plain" id="canvasOwnCode">WyI8IURPQ1RZUEUgaHRtbD5cbjxodG1sIGxhbmc9XCJlblwiPlxuPGhlYWQ+XG48bWV0YSBjaGFyc2V0PVwidXRmLThcIj5cbjxtZXRhIG5hbWU9XCJ2aWV3cG9ydFwiIGNvbnRlbnQ9XCJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MVwiPlxuPCEtLSBUZXN0IGNvcHkgb2YgSGFybmVzcyBLaXQgZm9yIEdlbWluaSBDYW52YXMsIGJ1aWx0IGZyb20gaW5kZXguaHRtbCBieSB0b29scy9idWlsZC1jYW52YXMubWpzLiBEbyBub3QgZWRpdCB0aGlzIGZpbGUuIC0tPlxuPHRpdGxlPkhhcm5lc3MgS2l0IChHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3RpdGxlPlxuPGxpbmsgcmVsPVwiaWNvblwiIGhyZWY9XCJkYXRhOmltYWdlL3N2Zyt4bWwsJTNDc3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDY0IDY0JyUzRSUzQ3JlY3QgeD0nMTQnIHk9JzgnIHdpZHRoPSczNicgaGVpZ2h0PSc0Nicgcng9JzUnIGZpbGw9JyUyM2ZmZjNjNCcgc3Ryb2tlPSclMjMyMjI2MmInIHN0cm9rZS13aWR0aD0nMycvJTNFJTNDcGF0aCBkPSdNMjIgMjBoMjBNMjIgMjhoMjBNMjIgMzZoMTInIHN0cm9rZT0nJTIzMjIyNjJiJyBzdHJva2Utd2lkdGg9JzMnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvJTNFJTNDcGF0aCBkPSdNNTAgNDBhMTQgMTQgMCAxIDEtNi0xMScgZmlsbD0nbm9uZScgc3Ryb2tlPSclMjMyZjZmZDAnIHN0cm9rZS13aWR0aD0nNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8lM0UlM0NwYXRoIGQ9J000NiAyMGwtMSAxMC05LTN6JyBmaWxsPSclMjMyZjZmZDAnLyUzRSUzQy9zdmclM0VcIj5cbjxzdHlsZT4iLFsic3R5bGUiLDEyNjcyLDE2ODk3MDExMzNdLCI8L3N0eWxlPlxuPC9oZWFkPlxuPGJvZHk+XG48aGVhZGVyPlxuICA8ZGl2IGNsYXNzPVwiYnJhbmRcIj5cbiAgICA8aDE+SGFybmVzcyBLaXQ8L2gxPlxuICAgIDxwPkJ1aWxkIHdoYXQgZ29lcyBhcm91bmQgYW4gQUk6IHdoYXQgaXQgcmVhZHMsIHdoYXQgaXQgY2FuIGRvLCBhbmQgd2hlbiBpdCBzdG9wcy4gPHNtYWxsPihHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3NtYWxsPjwvcD5cbiAgPC9kaXY+XG4gIDxidXR0b24gZGF0YS1hY3Q9XCJhaS1ndWlkZVwiIGRhdGEtdGlwPVwiYWktZ3VpZGVcIiBhcmlhLWV4cGFuZGVkPVwiZmFsc2VcIj7wn6etIFRvdXIgYW5kIHF1ZXN0aW9uczwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwiZ3VpZGVcIiBkYXRhLXRpcD1cImd1aWRlXCI+8J+TliBHdWlkZTwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwic2V0dGluZ3NcIiBkYXRhLXRpcD1cInNldHRpbmdzXCI+4pqZ77iPIFNldHRpbmdzPC9idXR0b24+XG48L2hlYWRlcj5cbjxuYXYgaWQ9XCJsZXZlbHNcIiBhcmlhLWxhYmVsPVwiTGV2ZWxzXCI+PC9uYXY+XG48cCBpZD1cImludHJvXCI+PC9wPlxuPG1haW4+XG4gIDxkaXYgaWQ9XCJoYXJuZXNzXCI+PC9kaXY+XG4gIDxkaXYgaWQ9XCJydW5jb2xcIj48L2Rpdj5cbiAgPGRpdiBpZD1cImJvb2tjb2xcIj48L2Rpdj5cbjwvbWFpbj5cbjxkaWFsb2cgaWQ9XCJkbGdcIj48L2RpYWxvZz5cblxuPHNjcmlwdD4iLFsic2NyaXB0IiwzOTc0ODIsMjc4ODIxNjg5M10sIjwvc2NyaXB0PlxuPHNjcmlwdCBpZD1cImhrLW1vZGVsXCI+IixbInNjcmlwdCIsMjAzNDU0LDkyNjg3MDg5N10sIjwvc2NyaXB0PlxuXG48c2NyaXB0IGlkPVwiaGstdWlcIj4iLFsic2NyaXB0IiwxNzIyNDksMjYzMDA3NzUyN10sIjwvc2NyaXB0PlxuPHNjcmlwdCB0eXBlPVwidGV4dC9wbGFpblwiIGlkPVwiY2FudmFzT3duQ29kZVwiPiIsMCwiPC9zY3JpcHQ+XG48c2NyaXB0PiIsWyJzY3JpcHQiLDU3NzEsMjA1MzY2NjA0Ml0sIjwvc2NyaXB0PlxuPC9ib2R5PlxuPC9odG1sPlxuIl0=</script>
+<script type="text/plain" id="canvasOwnCode">WyI8IURPQ1RZUEUgaHRtbD5cbjxodG1sIGxhbmc9XCJlblwiPlxuPGhlYWQ+XG48bWV0YSBjaGFyc2V0PVwidXRmLThcIj5cbjxtZXRhIG5hbWU9XCJ2aWV3cG9ydFwiIGNvbnRlbnQ9XCJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MVwiPlxuPCEtLSBUZXN0IGNvcHkgb2YgSGFybmVzcyBLaXQgZm9yIEdlbWluaSBDYW52YXMsIGJ1aWx0IGZyb20gaW5kZXguaHRtbCBieSB0b29scy9idWlsZC1jYW52YXMubWpzLiBEbyBub3QgZWRpdCB0aGlzIGZpbGUuIC0tPlxuPHRpdGxlPkhhcm5lc3MgS2l0IChHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3RpdGxlPlxuPGxpbmsgcmVsPVwiaWNvblwiIGhyZWY9XCJkYXRhOmltYWdlL3N2Zyt4bWwsJTNDc3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDY0IDY0JyUzRSUzQ3JlY3QgeD0nMTQnIHk9JzgnIHdpZHRoPSczNicgaGVpZ2h0PSc0Nicgcng9JzUnIGZpbGw9JyUyM2ZmZjNjNCcgc3Ryb2tlPSclMjMyMjI2MmInIHN0cm9rZS13aWR0aD0nMycvJTNFJTNDcGF0aCBkPSdNMjIgMjBoMjBNMjIgMjhoMjBNMjIgMzZoMTInIHN0cm9rZT0nJTIzMjIyNjJiJyBzdHJva2Utd2lkdGg9JzMnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvJTNFJTNDcGF0aCBkPSdNNTAgNDBhMTQgMTQgMCAxIDEtNi0xMScgZmlsbD0nbm9uZScgc3Ryb2tlPSclMjMyZjZmZDAnIHN0cm9rZS13aWR0aD0nNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8lM0UlM0NwYXRoIGQ9J000NiAyMGwtMSAxMC05LTN6JyBmaWxsPSclMjMyZjZmZDAnLyUzRSUzQy9zdmclM0VcIj5cbjxzdHlsZT4iLFsic3R5bGUiLDEyNjcyLDE2ODk3MDExMzNdLCI8L3N0eWxlPlxuPC9oZWFkPlxuPGJvZHk+XG48aGVhZGVyPlxuICA8ZGl2IGNsYXNzPVwiYnJhbmRcIj5cbiAgICA8aDE+SGFybmVzcyBLaXQ8L2gxPlxuICAgIDxwPkJ1aWxkIHdoYXQgZ29lcyBhcm91bmQgYW4gQUk6IHdoYXQgaXQgcmVhZHMsIHdoYXQgaXQgY2FuIGRvLCBhbmQgd2hlbiBpdCBzdG9wcy4gPHNtYWxsPihHZW1pbmkgQ2FudmFzIHRlc3QgY29weSk8L3NtYWxsPjwvcD5cbiAgPC9kaXY+XG4gIDxidXR0b24gZGF0YS1hY3Q9XCJhaS1ndWlkZVwiIGRhdGEtdGlwPVwiYWktZ3VpZGVcIiBhcmlhLWV4cGFuZGVkPVwiZmFsc2VcIj7wn6etIFRvdXIgYW5kIHF1ZXN0aW9uczwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwiZ3VpZGVcIiBkYXRhLXRpcD1cImd1aWRlXCI+8J+TliBHdWlkZTwvYnV0dG9uPlxuICA8YnV0dG9uIGRhdGEtYWN0PVwic2V0dGluZ3NcIiBkYXRhLXRpcD1cInNldHRpbmdzXCI+4pqZ77iPIFNldHRpbmdzPC9idXR0b24+XG48L2hlYWRlcj5cbjxuYXYgaWQ9XCJsZXZlbHNcIiBhcmlhLWxhYmVsPVwiTGV2ZWxzXCI+PC9uYXY+XG48cCBpZD1cImludHJvXCI+PC9wPlxuPG1haW4+XG4gIDxkaXYgaWQ9XCJoYXJuZXNzXCI+PC9kaXY+XG4gIDxkaXYgaWQ9XCJydW5jb2xcIj48L2Rpdj5cbiAgPGRpdiBpZD1cImJvb2tjb2xcIj48L2Rpdj5cbjwvbWFpbj5cbjxkaWFsb2cgaWQ9XCJkbGdcIj48L2RpYWxvZz5cblxuPHNjcmlwdD4iLFsic2NyaXB0IiwzOTc0ODIsMjc4ODIxNjg5M10sIjwvc2NyaXB0PlxuPHNjcmlwdCBpZD1cImhrLW1vZGVsXCI+IixbInNjcmlwdCIsMjAzNjE2LDExNDIwODgzMDFdLCI8L3NjcmlwdD5cblxuPHNjcmlwdCBpZD1cImhrLXVpXCI+IixbInNjcmlwdCIsMTcyMjQ5LDI2MzAwNzc1MjddLCI8L3NjcmlwdD5cbjxzY3JpcHQgdHlwZT1cInRleHQvcGxhaW5cIiBpZD1cImNhbnZhc093bkNvZGVcIj4iLDAsIjwvc2NyaXB0PlxuPHNjcmlwdD4iLFsic2NyaXB0Iiw1NzcxLDIwNTM2NjYwNDJdLCI8L3NjcmlwdD5cbjwvYm9keT5cbjwvaHRtbD5cbiJd</script>
 <script>
 // A Canvas of your own: the page can hand over this whole file, for pasting into a Gemini Canvas's Code view.
 // The element above is a packed outline of the file; the long scripts and styles are read back from the page.

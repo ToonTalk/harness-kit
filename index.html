@@ -2057,11 +2057,13 @@ const gemmaGB = g => (g.size / 1e9).toFixed(1) + " GB";
 let gemmaNow = null;      // the size on the graphics card: { id, engine (a promise), calls (settles when its calls are over) }
 const gemmaBlobs = {};    // with no Cache Storage, the downloaded files by size, for this visit
 const gemmaCache = () => (G.caches && typeof G.caches.open === "function" ? G.caches.open(GEMMA.cache) : null);
+// A download any app on the same site made will do (Agent Kit, ToonTalk 3D and Ant Colony Lab use the same files from the
+// same address): caches.match looks in every store the site has.
+const gemmaFind = async g => { try { return (G.caches && await G.caches.match(g.url)) || null; } catch (e) { return null; } };
 async function gemmaStatus(g) {
   if (!G.navigator || !G.navigator.gpu) return "none";
   if ((gemmaNow && gemmaNow.id === g.id && gemmaNow.ready) || gemmaBlobs[g.id]) return "available";
-  try { const c = await gemmaCache(); const r = c && await c.match(g.url); return r ? "available" : "downloadable"; }
-  catch (e) { return "downloadable"; }
+  return (await gemmaFind(g)) ? "available" : "downloadable";
 }
 // What Gemma is busy with before it can answer (downloading, starting), so the screen can say so during a run.
 let gemmaSaid = "", gemmaTell = null;
@@ -2081,8 +2083,8 @@ const gemmaGets = {};
 async function gemmaPrepare(g, onProgress, signal) {
   if (!G.navigator || !G.navigator.gpu) throw fail("This browser cannot run Gemma here: it needs WebGPU, which desktop Chrome and Edge have.", "config");
   if (gemmaBlobs[g.id]) return;
+  if (await gemmaFind(g)) return;
   const cache = await Promise.resolve(gemmaCache()).catch(() => null);
-  if (cache && await cache.match(g.url)) return;
   let get = gemmaGets[g.id];
   if (!get) {
     get = gemmaGets[g.id] = { ctl: new AbortController(), tells: [], wants: 0 };
@@ -2126,7 +2128,7 @@ function loadGemma(g, signal) {
     gemmaSay(g.name + " is starting on the graphics card (about 20 seconds)…");
     const L = await import(GEMMA.lib);
     let model = gemmaBlobs[g.id];
-    if (!model) { const cache = await gemmaCache(); model = await (await cache.match(g.url)).blob(); }
+    if (!model) model = await (await gemmaFind(g)).blob();
     // With eyes: the vision part is on, for one picture a conversation (each look is a new conversation).
     const engine = await L.Engine.create({ model, backend: L.Backend.GPU_ARTISAN, mainExecutorSettings: { maxNumTokens: GEMMA.maxTokens, maxNumImages: 1 }, visionBackend: L.Backend.GPU });
     now.ready = true;

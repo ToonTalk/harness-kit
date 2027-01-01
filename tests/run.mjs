@@ -534,6 +534,20 @@ function bookOf(level, descs) {
   eq(HK.modelLabel({ connection: "gemma" }), "Gemma 4 E2B", "gemma: the label names the model");
   ok(Object.values(HK.GEMMAS).every(g => g.url.endsWith("gemma-4-" + g.id + "-it-gpu.litertlm") && g.name === "Gemma 4 " + g.id && g.size > 2e9) && /@litert-lm\/core@\d+\.\d+\.\d+\//.test(HK.GEMMA.lib), "gemma: the web model files and a pinned library");
   eq(await HK.gemmaStatus(HK.GEMMAS.E2B), "none", "gemma: with no WebGPU its status is none");
+  {  // a copy that another app on the same site downloaded will do: caches.match looks in every store the site has
+    const g = HK.GEMMAS.E2B, had = { navigator: box.navigator, caches: box.caches, fetch: box.fetch };
+    const stores = { "agent-kit-gemma": new Map([[g.url, { blob: async () => new Blob(["model"]) }]]) };
+    let fetched = 0;
+    box.navigator = { gpu: {} };
+    box.caches = { open: async n => { const m = stores[n] = stores[n] || new Map(); return { match: async u => m.get(u), put: async (u, r) => { m.set(u, r); } }; },
+      match: async u => { for (const m of Object.values(stores)) if (m.has(u)) return m.get(u); } };
+    box.fetch = async () => { fetched++; throw new Error("no network in the tests"); };
+    eq(await HK.gemmaStatus(g), "available", "gemma: Agent Kit's download on the same site counts");
+    await HK.gemmaPrepare(g);
+    eq(fetched, 0, "gemma: and it is not downloaded a second time");
+    eq(await HK.gemmaStatus(HK.GEMMAS.E4B), "downloadable", "gemma: the other size still has to be downloaded");
+    for (const k of Object.keys(had)) { if (had[k] === undefined) delete box[k]; else box[k] = had[k]; }
+  }
   const big = { connection: "gemma", gemma: "E4B", pictures: { maker: "svg" } }, bigPics = HK.pictureSetup(big);
   eq(HK.modelLabel(big), "Gemma 4 E4B", "gemma: the bigger size is named when chosen");
   ok(bigPics.model === "Gemma 4 E4B" && bigPics.looker === "Gemma 4 E4B", "gemma: one size does every job: the AI, the drawer and the Looker");

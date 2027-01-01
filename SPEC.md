@@ -706,6 +706,11 @@ And after Ken ran E2B believing it was E4B: Run, Step and the bench ask first wh
 (`gemmaMissing`): use the other size if that one is here, download this one, or not now. The test's answer names the
 model ("Gemma 4 E4B answered: READY"), and so does a run's waiting line ("Gemma 4 E4B is reading its page…").
 
+One download for the whole site (1 January 2027, Ken: "Yes, share it"): `gemmaFind` asks `caches.match`, which looks in
+every store the site has, so a file that Agent Kit, ToonTalk 3D or Ant Colony Lab downloaded will do. New downloads
+still go into `harness-kit-gemma`, where the others find them. Checked in Chrome with the real files: after one
+download in Ant Colony Lab, nothing more was fetched. ToonTalk 3D's "Delete the download" deletes it for all of them.
+
 ## Version 0.7: seeing what changed, fair comparisons, and harnesses as files (14 December 2026)
 
 From a review by GPT 6.3 Astra (Ken: "Go ahead with your 0.7 plan"). The review's strongest point: the kit's
